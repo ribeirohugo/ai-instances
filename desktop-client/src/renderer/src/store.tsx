@@ -1,0 +1,489 @@
+// App-wide state: instances, running processes, CLI runs, settings, the
+// current page, dialogs and notifications.
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import type {
+  AppSettings,
+  CliRun,
+  CreateOptions,
+  Instance,
+  LoginStatus,
+  PlanUsage,
+  RunningMap,
+  StartOptions,
+  SystemInfo
+} from '../../shared/types'
+import { DEFAULT_SETTINGS } from '../../shared/types'
+import { actionCommand, getAction, type ActionId } from '../../shared/actions'
+import { commandFor } from '../../shared/names'
+import { api } from './api'
+
+export type InstanceTab = 'overview' | 'actions' | 'settings' | 'memory' | 'keybindings' | 'shell' | 'inspect'
+
+export type View =
+  | { page: 'instances' }
+  | { page: 'instance'; name: string; tab?: InstanceTab }
+  | { page: 'removed' }
+  | { page: 'settings' }
+
+export type DialogState =
+  | { kind: 'create'; from?: string }
+  | { kind: 'rename'; name: string }
+  | { kind: 'clone'; name: string }
+  | { kind: 'delete'; names: string[] }
+  | { kind: 'start'; name: string }
+  | { kind: 'prune' }
+  | { kind: 'action'; name: string; action: ActionId }
+  | null
+
+export type Severity = 'success' | 'error' | 'info' | 'warning'
+export interface Notice {
+  id: number
+  message: string
+  severity: Severity
+}
+
+interface Store {
+  system: SystemInfo | null
+  instances: Instance[] | null
+  /** Instances that can be started: main first, then the managed ones. */
+  active: Instance[]
+  /** Instances claude-instances manages (active without main). */
+  managed: Instance[]
+  removed: Instance[]
+  running: RunningMap
+  /** Login state per instance name, once checked. */
+  login: Record<string, LoginStatus>
+  /** Plan usage per instance name, once fetched. */
+  usage: Record<string, PlanUsage>
+  /** Instances with a recheck in progress. */
+  rechecking: Record<string, boolean>
+  /** Claude Code actions in progress, keyed `<name>:<action>`. */
+  actionsBusy: Record<string, boolean>
+  loadError: string | null
+  refreshing: boolean
+  settings: AppSettings
+  runs: CliRun[]
+  view: View
+  query: string
+  consoleOpen: boolean
+  dialog: DialogState
+  notice: Notice | null
+
+  refresh(): Promise<void>
+  refreshSystem(): Promise<void>
+  /** Checks an instance's login and usage again now. */
+  recheck(name: string): Promise<void>
+  updateSettings(patch: Partial<AppSettings>): Promise<void>
+  navigate(view: View): void
+  setQuery(q: string): void
+  setConsoleOpen(open: boolean): void
+  openDialog(d: DialogState): void
+  closeDialog(): void
+  notify(message: string, severity?: Severity): void
+  dismissNotice(): void
+  clearRuns(): void
+  copy(text: string, what?: string): void
+
+  start(name: string, options?: StartOptions): Promise<void>
+  /**
+   * Runs a Claude Code action for an instance (log out, doctor, ...). Actions
+   * that need confirming open their dialog unless `confirmed`.
+   */
+  runAction(name: string, action: ActionId, confirmed?: boolean): Promise<boolean>
+  create(options: CreateOptions, startAfter: boolean): Promise<boolean>
+  clone(source: string, name: string): Promise<boolean>
+  rename(oldName: string, newName: string): Promise<boolean>
+  remove(names: string[], purge: boolean): Promise<boolean>
+  restore(name: string): Promise<boolean>
+  prune(): Promise<boolean>
+  /** Installs or updates the claude-instances command with the copy bundled with the app. */
+  installCli(): Promise<boolean>
+  exec(line: string): Promise<CliRun>
+}
+
+const StoreContext = createContext<Store | null>(null)
+
+export function useStore(): Store {
+  const s = useContext(StoreContext)
+  if (!s) throw new Error('useStore outside StoreProvider')
+  return s
+}
+
+/** Reads the start page from the URL hash, e.g. #instance/work/settings, #removed&console or #instances&create. */
+function initialView(): { view: View; console: boolean; create: boolean } {
+  const [path, ...flags] = window.location.hash.replace(/^#/, '').split('&')
+  const parts = path.split('/')
+  let view: View = { page: 'instances' }
+  if (parts[0] === 'removed') view = { page: 'removed' }
+  else if (parts[0] === 'settings') view = { page: 'settings' }
+  else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] as InstanceTab }
+  return { view, console: flags.includes('console'), create: flags.includes('create') }
+}
+
+function errorText(run: CliRun): string {
+  const text = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/)[0] ?? ''
+  return text.replace(/^claude-instances:\s*/, '') || `Command failed with exit code ${run.exitCode}`
+}
+
+const MAX_RUNS = 300
+/** Usage fetched automatically is refreshed when older than this. */
+const USAGE_TTL_MS = 5 * 60 * 1000
+/** How often the login of running instances is checked (a /login or /logout inside a session). */
+const LOGIN_POLL_MS = 60 * 1000
+
+export function StoreProvider({ children }: { children: ReactNode }): ReactNode {
+  const [start0] = useState(initialView)
+  const [system, setSystem] = useState<SystemInfo | null>(null)
+  const [instances, setInstances] = useState<Instance[] | null>(null)
+  const [running, setRunning] = useState<RunningMap>({})
+  const [login, setLogin] = useState<Record<string, LoginStatus>>({})
+  const [usage, setUsage] = useState<Record<string, PlanUsage>>({})
+  const [rechecking, setRechecking] = useState<Record<string, boolean>>({})
+  const usageRef = useRef<Record<string, PlanUsage>>({})
+  const runningRef = useRef<RunningMap>({})
+  const [loadError, setLoadError] = useState<string | null>(null)
+  // True from the start: the first load begins on mount.
+  const [refreshing, setRefreshing] = useState(true)
+  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [runs, setRuns] = useState<CliRun[]>([])
+  const [view, setView] = useState<View>(start0.view)
+  const [query, setQuery] = useState('')
+  const [consoleOpen, setConsoleOpen] = useState(start0.console)
+  const [dialog, setDialog] = useState<DialogState>(start0.create ? { kind: 'create' } : null)
+  const [actionsBusy, setActionsBusy] = useState<Record<string, boolean>>({})
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const noticeId = useRef(0)
+  const refreshSeq = useRef(0)
+
+  const notify = useCallback((message: string, severity: Severity = 'info') => {
+    setNotice({ id: ++noticeId.current, message, severity })
+  }, [])
+
+  const fetchUsage = useCallback(async (name: string) => {
+    let u: PlanUsage
+    try {
+      u = await api.checkUsage(name)
+    } catch {
+      return
+    }
+    usageRef.current = { ...usageRef.current, [name]: u }
+    setUsage(usageRef.current)
+    if (u.rejected) setLogin((prev) => (prev[name] ? { ...prev, [name]: { ...prev[name], state: 'rejected' } } : prev))
+  }, [])
+
+  /**
+   * Checks the login of the given instances (local, no network), then fetches
+   * the plan usage of the logged-in ones when it is missing, stale or forced.
+   */
+  const checkLogins = useCallback(
+    async (names: string[], forceUsage = false) => {
+      if (names.length === 0) return
+      let result: Record<string, LoginStatus>
+      try {
+        result = await api.checkLogin(names)
+      } catch {
+        return
+      }
+      const fetches: Promise<void>[] = []
+      for (const [n, status] of Object.entries(result)) {
+        const u = usageRef.current[n]
+        if (status.state !== 'logged-in') {
+          if (u) {
+            usageRef.current = { ...usageRef.current }
+            delete usageRef.current[n]
+          }
+          continue
+        }
+        // Locally fine, but the server refused it last time: keep saying so until usage is fetched again.
+        if (u?.rejected && !forceUsage && Date.now() - u.checkedAt < USAGE_TTL_MS) result[n] = { ...status, state: 'rejected' }
+        if (forceUsage || !u || Date.now() - u.checkedAt > USAGE_TTL_MS) fetches.push(fetchUsage(n))
+      }
+      setUsage(usageRef.current)
+      setLogin((prev) => ({ ...prev, ...result }))
+      await Promise.all(fetches)
+    },
+    [fetchUsage]
+  )
+
+  const refreshRunning = useCallback(async () => {
+    let next: RunningMap
+    try {
+      next = await api.getRunning()
+    } catch {
+      return // Keep the last known state.
+    }
+    // A session that just ended may have logged in or out: check those again.
+    const prev = runningRef.current
+    runningRef.current = next
+    const stopped = Object.keys(prev).filter((n) => prev[n].length > 0 && !(next[n]?.length > 0))
+    if (stopped.length > 0) void checkLogins(stopped, true)
+    setRunning(next)
+  }, [checkLogins])
+
+  const recheck = useCallback(
+    async (name: string) => {
+      setRechecking((r) => ({ ...r, [name]: true }))
+      try {
+        await checkLogins([name], true)
+      } finally {
+        setRechecking((r) => ({ ...r, [name]: false }))
+      }
+    },
+    [checkLogins]
+  )
+
+  /**
+   * Loads the instance list. Callers set `refreshing` first; it is cleared here.
+   * State is only set in the promise callbacks, never synchronously.
+   */
+  const loadInstances = useCallback(() => {
+    const seq = ++refreshSeq.current
+    const latest = (): boolean => seq === refreshSeq.current
+    return api
+      .listInstances()
+      .then(
+        (list) => {
+          if (!latest()) return
+          setInstances(list)
+          setLoadError(null)
+          void refreshRunning()
+          void checkLogins(list.filter((i) => !i.removed).map((i) => i.name))
+        },
+        (err: unknown) => {
+          if (!latest()) return
+          setLoadError((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+          setInstances((prev) => prev ?? [])
+        }
+      )
+      .finally(() => {
+        if (latest()) setRefreshing(false)
+      })
+  }, [refreshRunning, checkLogins])
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true)
+    await loadInstances()
+  }, [loadInstances])
+
+  const refreshSystem = useCallback(async () => {
+    setSystem(await api.getSystemInfo(true))
+  }, [])
+
+  // Initial load, CLI run stream, and periodic refresh of running state.
+  useEffect(() => {
+    const off = api.onCliRun((run) =>
+      setRuns((prev) => {
+        const i = prev.findIndex((r) => r.id === run.id)
+        if (i >= 0) {
+          const next = prev.slice()
+          next[i] = run
+          return next
+        }
+        const next = [...prev, run]
+        return next.length > MAX_RUNS ? next.slice(next.length - MAX_RUNS) : next
+      })
+    )
+    void api.getSettings().then(setSettings)
+    void api.getSystemInfo().then(setSystem)
+    void loadInstances() // `refreshing` starts out true.
+    return off
+  }, [loadInstances])
+
+  useEffect(() => {
+    const tick = (): void => {
+      if (document.visibilityState === 'visible') void refreshRunning()
+    }
+    const timer = window.setInterval(tick, 8000)
+    const loginTimer = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      const r = runningRef.current
+      void checkLogins(Object.keys(r).filter((n) => r[n].length > 0))
+    }, LOGIN_POLL_MS)
+    let lastFocus = Date.now()
+    const onFocus = (): void => {
+      // Pick up changes made with the CLI in a terminal.
+      if (Date.now() - lastFocus > 10000) void refresh()
+      lastFocus = Date.now()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.clearInterval(timer)
+      window.clearInterval(loginTimer)
+      window.removeEventListener('focus', onFocus)
+    }
+  }, [refresh, refreshRunning, checkLogins])
+
+  const updateSettings = useCallback(
+    async (patch: Partial<AppSettings>) => {
+      const next = await api.setSettings(patch)
+      setSettings(next)
+      if (patch.checkUsage !== undefined) {
+        // Forget usage fetched under the old setting, then check again.
+        usageRef.current = {}
+        setUsage({})
+        await refresh()
+      }
+      if (patch.cliPath !== undefined) {
+        await refreshSystem()
+        await refresh()
+      }
+    },
+    [refresh, refreshSystem]
+  )
+
+  /** Runs a CLI command that changes instances, then reports and refreshes. */
+  const mutate = useCallback(
+    async (work: () => Promise<CliRun>, success: string): Promise<boolean> => {
+      try {
+        const run = await work()
+        if (run.exitCode === 0) {
+          notify(success, 'success')
+          return true
+        }
+        notify(errorText(run), 'error')
+        return false
+      } catch (err) {
+        notify((err as Error).message, 'error')
+        return false
+      } finally {
+        void refresh()
+      }
+    },
+    [notify, refresh]
+  )
+
+  const start = useCallback(
+    async (name: string, options?: StartOptions) => {
+      try {
+        await api.start(name, options)
+        notify(`Opened ${commandFor(name)} in a new terminal`, 'success')
+        window.setTimeout(() => void refreshRunning(), 4000)
+      } catch (err) {
+        notify((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error')
+      }
+    },
+    [notify, refreshRunning]
+  )
+
+  const runAction = useCallback(
+    async (name: string, id: ActionId, confirmed = false): Promise<boolean> => {
+      const action = getAction(id)
+      if (!action) return false
+      if (action.confirm && !confirmed) {
+        setDialog({ kind: 'action', name, action: id })
+        return false
+      }
+      const key = `${name}:${id}`
+      setActionsBusy((b) => ({ ...b, [key]: true }))
+      try {
+        const run = await api.runAction(name, id)
+        if (run.exitCode !== 0) {
+          notify(errorText(run), 'error')
+          // The full output explains what went wrong.
+          if (!action.terminal) setConsoleOpen(true)
+          return false
+        }
+        if (action.terminal) {
+          notify(`Opened ${actionCommand(commandFor(name), action)} in a new terminal`, 'success')
+          window.setTimeout(() => void refreshRunning(), 4000)
+        } else if (action.done) {
+          notify(`${action.done} (${name})`, 'success')
+        }
+        if (action.showsOutput) setConsoleOpen(true)
+        // A terminal login is picked up when it ends or the app gets focus again.
+        if (action.changesLogin && !action.terminal) await recheck(name)
+        return true
+      } catch (err) {
+        notify((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error')
+        return false
+      } finally {
+        setActionsBusy((b) => ({ ...b, [key]: false }))
+      }
+    },
+    [notify, recheck, refreshRunning]
+  )
+
+  const store: Store = {
+    system,
+    instances,
+    active: (instances ?? []).filter((i) => !i.removed),
+    managed: (instances ?? []).filter((i) => !i.removed && !i.main),
+    removed: (instances ?? []).filter((i) => i.removed),
+    running,
+    login,
+    usage,
+    rechecking,
+    actionsBusy,
+    loadError,
+    refreshing,
+    settings,
+    runs,
+    view,
+    query,
+    consoleOpen,
+    dialog,
+    notice,
+
+    refresh,
+    refreshSystem,
+    recheck,
+    updateSettings,
+    navigate: (v) => {
+      setView(v)
+      if (v.page !== 'instances') setQuery('')
+    },
+    setQuery: (q) => {
+      setQuery(q)
+      if (q && view.page !== 'instances' && view.page !== 'removed') setView({ page: 'instances' })
+    },
+    setConsoleOpen,
+    openDialog: setDialog,
+    closeDialog: () => setDialog(null),
+    notify,
+    dismissNotice: () => setNotice(null),
+    clearRuns: () => setRuns([]),
+    copy: (text, what = 'Copied to clipboard') => {
+      void api.copyText(text).then(() => notify(what, 'info'))
+    },
+
+    start,
+    runAction,
+    create: async (options, startAfter) => {
+      const ok = await mutate(() => api.create(options), `Created instance '${options.name}'`)
+      if (ok && startAfter) await start(options.name)
+      return ok
+    },
+    clone: (source, name) => mutate(() => api.clone(source, name), `Cloned '${source}' to '${name}'`),
+    rename: async (oldName, newName) => {
+      const ok = await mutate(() => api.rename(oldName, newName), `Renamed '${oldName}' to '${newName}'`)
+      if (ok && view.page === 'instance' && view.name === oldName) setView({ ...view, name: newName })
+      return ok
+    },
+    remove: async (names, purge) => {
+      const label = names.length === 1 ? `'${names[0]}'` : `${names.length} instances`
+      const ok = await mutate(() => api.remove(names, purge), purge ? `Deleted ${label}` : `Removed ${label}; config kept`)
+      if (ok && purge && view.page === 'instance' && names.includes(view.name)) setView({ page: 'instances' })
+      return ok
+    },
+    restore: (name) => mutate(() => api.restore(name), `Restored '${name}'`),
+    prune: async () => {
+      const ok = await mutate(() => api.prune(), 'Deleted the config folders of removed instances')
+      if (ok && view.page === 'instance') setView({ page: 'removed' })
+      return ok
+    },
+    installCli: async () => {
+      const update = system?.cli.installAction === 'update'
+      const ok = await mutate(() => api.installCli(), update ? 'Updated the claude-instances command' : 'Installed the claude-instances command')
+      await refreshSystem()
+      return ok
+    },
+    exec: async (line) => {
+      const run = await api.exec(line)
+      if (/^(create|add|new|rename|mv|clone|cp|rm|remove|prune)$/.test(run.args[0] ?? '')) void refresh()
+      return run
+    }
+  }
+
+  return <StoreContext.Provider value={store}>{children}</StoreContext.Provider>
+}

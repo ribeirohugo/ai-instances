@@ -1,0 +1,48 @@
+{
+  "name": "claude-instances-desktop",
+  "productName": "Claude Instances",
+  "version": "0.1.0",
+  "description": "Desktop app to manage Claude Code instances visually (a GUI for the claude-instances command).",
+  "main": "./out/main/index.js",
+  "author": "Hugo Ribeiro",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
+    "lint": "oxlint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "audit": "npm audit --audit-level=high",
+    "prepare": "git -C .. config core.hooksPath .githooks || exit 0",
+    "build": "npm run typecheck && electron-vite build",
+    "build:core": "node scripts/build-core.mjs",
+    "dist": "npm run build && npm run build:core && electron-builder",
+    "dist:win": "npm run build && node scripts/build-core.mjs --platform win32 && electron-builder --win",
+    "dist:mac": "npm run build && node scripts/build-core.mjs --platform darwin && electron-builder --mac",
+    "dist:linux": "npm run build && node scripts/build-core.mjs --platform linux && electron-builder --linux"
+  },
+  "devDependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@mui/icons-material": "^9.6.0",
+    "@mui/material": "^9.6.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "oxlint": "^1.97.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.1.7"
+  }
+}

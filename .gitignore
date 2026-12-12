@@ -1,0 +1,14 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Never commit Claude Code config or credentials
+.claude/
+.claude-*/
+.credentials.json
+
+# Local notes and logs
+.logs/
