@@ -420,6 +420,77 @@ func TestMainIsProtected(t *testing.T) {
 	mustNotExist(t, s.launcher("claude"))
 }
 
+func TestRemoveAll(t *testing.T) {
+	s := newSandbox(t)
+	contains(t, s.cli("rm", "--all").ok(t).out, "No instances to remove.")
+	s.write(filepath.Join(s.home, ".claude", "settings.json"), "{}")
+	s.write(filepath.Join(s.idir, "not-ours", "file"), "x")
+	s.write(filepath.Join(s.bin, "claude-mine"), "#!/bin/sh\n")
+	s.cli("self", "install").ok(t)
+	s.cli("create", "claude-old").ok(t)
+	s.cli("rm", "claude-old").ok(t)
+	s.cli("create", "claude-work").ok(t)
+	s.cli("create", "codex-work").ok(t)
+
+	contains(t, s.cli("rm", "claude-work", "--all").fails(t).err, "not both")
+	mustExist(t, s.launcher("claude-work"))
+
+	// Without the right answer nothing changes.
+	r := s.cliInput("no\n", "rm", "--all", "--purge").fails(t)
+	contains(t, r.err, "aborted, nothing deleted")
+	for _, n := range []string{"claude-old", "claude-work", "codex-work"} {
+		contains(t, r.out, n)
+		mustExist(t, filepath.Join(s.idir, n))
+	}
+	mustExist(t, s.launcher("codex-work"))
+
+	// Without --purge the config folders are kept.
+	s.cli("rm", "--all").ok(t)
+	mustNotExist(t, s.launcher("claude-work"))
+	mustNotExist(t, s.launcher("codex-work"))
+	mustExist(t, filepath.Join(s.idir, "claude-work"))
+
+	// With it they go, and so do those of instances removed earlier.
+	s.cli("create", "copilot-new").ok(t)
+	out := s.cli("rm", "--all", "--purge", "--yes").ok(t).out
+	contains(t, out, "Removed command 'copilot-new'")
+	notContains(t, out, "Removed command 'claude-old'")
+	for _, n := range []string{"claude-old", "claude-work", "codex-work", "copilot-new"} {
+		contains(t, out, "Deleted "+filepath.Join(s.idir, n))
+		mustNotExist(t, filepath.Join(s.idir, n))
+	}
+
+	// The originals, the command and files of others are left alone.
+	mustExist(t, filepath.Join(s.home, ".claude", "settings.json"))
+	mustExist(t, filepath.Join(s.bin, exe("ai-instances")))
+	mustExist(t, filepath.Join(s.bin, "claude-mine"))
+	mustExist(t, filepath.Join(s.idir, "not-ours", "file"))
+}
+
+// A file that is in use cannot be deleted on Windows: the others are still
+// removed, and what is left can be removed later.
+func TestRemoveAllGoesOnAfterAFailure(t *testing.T) {
+	if !isWindows {
+		t.Skip("open files can be deleted here")
+	}
+	s := newSandbox(t)
+	s.cli("create", "claude-busy").ok(t)
+	s.cli("create", "claude-free").ok(t)
+	busy := filepath.Join(s.idir, "claude-busy", "history.jsonl")
+	s.write(busy, "x")
+	f, err := os.Open(busy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := s.cli("rm", "--all", "--purge", "--yes").fails(t)
+	_ = f.Close()
+	contains(t, r.err, "is claude-busy still running?")
+	mustNotExist(t, filepath.Join(s.idir, "claude-free"))
+	mustExist(t, busy)
+	s.cli("rm", "--all", "--purge", "--yes").ok(t)
+	mustNotExist(t, filepath.Join(s.idir, "claude-busy"))
+}
+
 func TestPruneKeepsUntaggedFolders(t *testing.T) {
 	s := newSandbox(t)
 	s.cli("create", "claude-work").ok(t)

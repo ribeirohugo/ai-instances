@@ -191,7 +191,9 @@ ai-instances rm claude-work --purge  # optional, per instance
 ai-instances self uninstall      # removes ai-instances itself
 ```
 
-The commands of your instances keep working after the tool is uninstalled. Remove them with `rm` first if you want them gone.
+The commands of your instances keep working after the tool is uninstalled. Remove them with `rm` first if you want them gone: `ai-instances rm --all --purge` deletes every instance, with its login and history.
+
+The Windows uninstaller of the desktop app can do both for you. See [Desktop app](desktop-app.md#uninstall).
 
 ---
 

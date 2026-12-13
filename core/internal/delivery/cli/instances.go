@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/spf13/cobra"
@@ -266,9 +267,9 @@ func (a *App) renameCmd(s *streams) *cobra.Command {
 // ---- rm / prune -------------------------------------------------------------------
 
 func (a *App) removeCmd(s *streams) *cobra.Command {
-	var purge, yes bool
+	var all, purge, yes bool
 	c := &cobra.Command{
-		Use:     "rm <name>...",
+		Use:     "rm <name>... | --all",
 		Aliases: []string{"remove"},
 		Short:   "Remove instance commands; config folders are kept unless --purge",
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -276,9 +277,32 @@ func (a *App) removeCmd(s *streams) *cobra.Command {
 			if !yes {
 				confirm = s.confirm
 			}
-			outcomes, err := a.Instances.Remove(args, purge, confirm)
+			var outcomes []usecase.RemoveOutcome
+			var err error
+			if all {
+				if len(args) > 0 {
+					return errors.New("give instance names or --all, not both")
+				}
+				shown := false
+				outcomes, err = a.Instances.RemoveAll(purge, func(names []domain.Name) {
+					shown = true
+					if purge && !yes {
+						s.printf("Instances:\n")
+						for _, n := range names {
+							s.printf("  %s\n", n)
+						}
+					}
+				}, confirm)
+				if err == nil && !shown {
+					s.printf("No instances to remove.\n")
+				}
+			} else {
+				outcomes, err = a.Instances.Remove(args, purge, confirm)
+			}
 			for _, o := range outcomes {
-				s.printf("Removed command '%s'\n", o.Name)
+				if o.HadCommand {
+					s.printf("Removed command '%s'\n", o.Name)
+				}
 				switch {
 				case !o.ConfigFound:
 				case o.Deleted:
@@ -292,6 +316,7 @@ func (a *App) removeCmd(s *streams) *cobra.Command {
 			return err
 		},
 	}
+	c.Flags().BoolVarP(&all, "all", "a", false, "remove every instance (never the originals); with --purge, removed ones too")
 	c.Flags().BoolVar(&purge, "purge", false, "also delete the config folder (login, history, settings)")
 	c.Flags().BoolVarP(&yes, "yes", "y", false, "do not ask for confirmation")
 	return c

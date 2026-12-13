@@ -43,7 +43,7 @@ go run ./cmd/ai-instances self install
 | `inspect <name>`            | Details: command, config, account, size, last use (`--json`)            |
 | `run <name> [args]`         | Start an instance; extra args go to the AI                              |
 | `rename <old> <new>`        | Rename an instance, config folder included                              |
-| `rm <name>...`              | Remove commands; config kept unless `--purge` (`-y` to not ask)         |
+| `rm <name>...`              | Remove commands; config kept unless `--purge` (`-y` to not ask); `--all` for every instance |
 | `prune`                     | Delete config folders of removed instances (`-y`)                       |
 | `env <name>`                | Print the line that points the plain command in this shell at an instance (`-u`, `--shell sh\|powershell\|cmd`) |
 | `version`                   | Print the version (`--json`)                                            |
@@ -86,7 +86,9 @@ needed:
 
 The Windows installer of the app runs `self install` too, when its checkbox is
 ticked (`desktop-client/build/installer.nsh`). It recognizes the "not on your
-PATH" warning in the output, so keep those words.
+PATH" warning in the output, so keep those words. The uninstaller runs
+`ls --all --quiet`, `rm --all --purge --yes` and `self uninstall`, only for
+what the user ticked.
 
 `self install` never touches instances.
 

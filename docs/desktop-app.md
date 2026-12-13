@@ -55,13 +55,29 @@ The app ships with its own copy of `ai-instances`, so it works before you instal
 
 **The Windows installer** has an **Install the ai-instances command** checkbox, ticked by default. It puts the command in `~/.local/bin` of the user running the installer, updates an older one, and leaves the same or a newer version alone. It tells you if that folder is not on your `PATH`. Silent installs (`/S`) do the same; add `/nocli` to leave the command out.
 
-Uninstalling the app keeps the command and your instances. Remove the command with `ai-instances self uninstall`.
-
 **At start**, the app picks the CLI to use:
 
 1. the path set in **Settings**, if there is one;
 2. the installed `ai-instances`, if it is the same version or newer;
 3. otherwise its own copy, and it offers to **install** the command (if it's missing) or **update** it (if it's older). An up-to-date installed command is left alone.
+
+### Uninstall
+
+**Windows installer:** uninstall the app from Windows Settings. By default it removes only the app. Tick what else you want gone:
+
+- **Delete my instances:** every instance, with its command, login, settings and history, and the config folders of instances you removed earlier. It names them and asks again first, because this can't be undone.
+- **Remove the ai-instances command:** instances you keep go on working without it.
+
+Your original `claude`, `copilot` and `codex` are never touched. Updating the app never removes anything. Silent uninstalls (`/S`) keep both too; add `/removeinstances` or `/removecli` to remove them without being asked.
+
+If the app was installed for all users, only the instances and command of the user who runs the uninstaller are removed.
+
+**Portable version, macOS and Linux:** there is no uninstaller. Run what you need, then delete the app:
+
+```sh
+ai-instances rm --all --purge    # optional: every instance, with its login and history
+ai-instances self uninstall      # optional: the command
+```
 
 ## Instances list
 

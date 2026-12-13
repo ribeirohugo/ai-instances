@@ -9,7 +9,7 @@ ai-instances ls [-a] [-q] [-s] [--json]
 ai-instances run <name> [args...]
 ai-instances inspect <name> [--json]
 ai-instances rename <old> <new>
-ai-instances rm <name>... [--purge] [--yes]
+ai-instances rm <name>... | --all [--purge] [--yes]
 ai-instances prune [--yes]
 ai-instances env [<name>] [--unset] [--shell sh|powershell|cmd]
 ai-instances doctor [--json]
@@ -133,12 +133,14 @@ Renames the command and moves the config folder. **Close the instance first.** O
 
 ```sh
 ai-instances rm <name>...
+ai-instances rm --all
 ```
 
 Removes the commands of one or more instances. **The config folders are kept**, so you can bring an instance back with `create <name>`, or delete it for good later with `prune`.
 
 | Flag | Description |
 |---|---|
+| `-a`, `--all` | Every instance instead of the named ones. With `--purge`, also the config folders kept by earlier `rm`s; it lists them all and asks once |
 | `--purge` | Also delete the config folder (login, history, settings). Asks you to type the name |
 | `-y`, `--yes` | Don't ask for confirmation |
 

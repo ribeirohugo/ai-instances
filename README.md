@@ -235,7 +235,7 @@ Deep dive: **[How it works →](docs/how-it-works.md)**
 | `run <name> [args…]` | Start an instance. Extra arguments go to the AI, e.g. `run claude-work -c` |
 | `inspect <name>` | Launchers, config folder, account and org, last use, size (`--json`) |
 | `rename <old> <new>` | Rename the command and move the config folder |
-| `rm <name>…` | Remove the commands but keep the config folders. `--purge` deletes them too |
+| `rm <name>…` | Remove the commands but keep the config folders. `--purge` deletes them too, `--all` takes every instance |
 | `prune` | Delete config folders kept by earlier `rm`s |
 | `env <name>` | Print the line that points the plain command at an instance in the current shell |
 | `doctor` | Check the setup and say how to fix it: AIs and launchers on `PATH`, stale launchers, two instances on one account, variables that override logins |
@@ -303,6 +303,10 @@ Read **[CONTRIBUTING.md](CONTRIBUTING.md)** for the full workflow: lint, the sec
 ai-instances rm claude-work --purge  # optional, per instance
 ai-instances self uninstall      # removes the command; your instances keep working
 ```
+
+To delete **every** instance, with its login and history, run `ai-instances rm --all --purge` first. Your original `claude`, `copilot` and `codex` are never touched.
+
+**Desktop app on Windows:** uninstall it from Windows Settings. It removes only the app, unless you tick **Delete my instances** or **Remove the ai-instances command**.
 
 ## 📄 License
 

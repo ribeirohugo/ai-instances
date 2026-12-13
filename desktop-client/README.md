@@ -56,10 +56,12 @@ builds `../core` for the target into `core-bin/`, which is bundled into the
 package (`resources/core`). Set `AI_INSTANCES_VERSION` to stamp a release
 version on it. Run `npm run build:core` once before `npm run dev` too.
 
-The Windows installer also offers to install the `ai-instances` command, with
-a page added in `build/installer.nsh`. To try it without touching your own
-installation, build it under another name, and set `AI_INSTANCE_BIN` to a
-scratch folder before you start it:
+The Windows installer also offers to install the `ai-instances` command, and
+the uninstaller offers to delete the instances and the command, with pages added
+in `build/installer.nsh`. To try them without touching your own installation,
+build under another name, and set **both** `AI_INSTANCE_BIN` and
+`AI_INSTANCES_DIR` to scratch folders in the shell you start them from.
+Otherwise the uninstaller can delete your real instances:
 
 ```sh
 npm run build && npm run build:core
