@@ -84,6 +84,10 @@ needed:
    the app leaves it alone. `self install` refuses to downgrade unless it is
    given `--force`.
 
+The Windows installer of the app runs `self install` too, when its checkbox is
+ticked (`desktop-client/build/installer.nsh`). It recognizes the "not on your
+PATH" warning in the output, so keep those words.
+
 `self install` never touches instances.
 
 `ls -a --json` returns every instance in one call (no sizes), and

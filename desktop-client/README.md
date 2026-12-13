@@ -56,6 +56,16 @@ builds `../core` for the target into `core-bin/`, which is bundled into the
 package (`resources/core`). Set `AI_INSTANCES_VERSION` to stamp a release
 version on it. Run `npm run build:core` once before `npm run dev` too.
 
+The Windows installer also offers to install the `ai-instances` command, with
+a page added in `build/installer.nsh`. To try it without touching your own
+installation, build it under another name, and set `AI_INSTANCE_BIN` to a
+scratch folder before you start it:
+
+```sh
+npm run build && npm run build:core
+npx electron-builder --win nsis -c.appId=test.installer -c.productName="Installer Test" -c.directories.output=dist/test
+```
+
 **Linux notes**
 
 - "Open in terminal" uses the first of `x-terminal-emulator`, `gnome-terminal`,

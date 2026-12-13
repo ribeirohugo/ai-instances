@@ -745,6 +745,20 @@ func TestSelfInstall(t *testing.T) {
 	mustExist(t, s.launcher("claude-work"))
 }
 
+// The Windows installer of the desktop app looks for these words in the output
+// (desktop-client/build/installer.nsh).
+func TestSelfInstallWarnsWhenNotOnPath(t *testing.T) {
+	const warning = "not on your PATH"
+	s := newSandbox(t)
+	if r := s.cli("self", "install").ok(t); strings.Contains(r.out, warning) {
+		t.Fatalf("unexpected warning in:\n%s", r.out)
+	}
+	s.bin = filepath.Join(s.home, "elsewhere")
+	s.env["AI_INSTANCE_BIN"] = s.bin
+	contains(t, s.cli("self", "install").ok(t).out, warning)
+	mustExist(t, filepath.Join(s.bin, exe("ai-instances")))
+}
+
 // ---- doctor ------------------------------------------------------------------------------
 
 type doctorReport struct {

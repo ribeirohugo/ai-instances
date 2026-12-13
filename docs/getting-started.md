@@ -73,7 +73,7 @@ echo 'eval "$(ai-instances completion bash)"' >> ~/.bashrc
   ```sh
   cd core && go run ./cmd/ai-instances self install
   ```
-- **With the desktop app:** it ships with its own copy of the CLI and offers to install it when it is missing or older. See [Desktop app](desktop-app.md).
+- **With the desktop app:** it ships with its own copy of the CLI. The Windows installer installs the command too, unless you untick it. The portable version, Linux and macOS have no installer, so there the app offers to when the command is missing or older. See [Desktop app](desktop-app.md).
 - **Another folder:** set `AI_INSTANCE_BIN` for both the installer and the command.
 
 </details>

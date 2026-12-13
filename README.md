@@ -122,7 +122,7 @@ The installer downloads the release for your system, **verifies its checksum**, 
 - **Update:** run the installer again. It never replaces a newer version.
 - **Pin a version:** set `AI_INSTANCES_VERSION=v0.1.0` before running it.
 - **From source** (Go 1.27): `cd core && go run ./cmd/ai-instances self install`
-- **Desktop app:** it bundles the CLI and offers to install or update it for you. See [Desktop app](#%EF%B8%8F-desktop-app).
+- **Desktop app:** it comes with the CLI. The Windows installer installs the command too, unless you untick it; everywhere else the app offers to when it starts. See [Desktop app](#%EF%B8%8F-desktop-app).
 - **Rather not pipe a script into your shell?** Read [`install.sh`](install.sh) / [`install.ps1`](install.ps1) first (they're short), or download the archive for your system from [Releases](https://github.com/ribeirohugo/ai-instances/releases) yourself. Each release file comes with a signed [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), so you can check it was built by this repository's release workflow and not changed since:
   ```sh
   gh attestation verify ai-instances_linux_amd64.tar.gz --repo ribeirohugo/ai-instances

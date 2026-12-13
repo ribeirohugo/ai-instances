@@ -51,7 +51,13 @@ Build each platform's package on that platform. Builds are unsigned.
 
 ### The bundled CLI
 
-The app ships with its own copy of `ai-instances`, so it works before you install the command. At start it picks the CLI to use:
+The app ships with its own copy of `ai-instances`, so it works before you install the command, and one download gives you both.
+
+**The Windows installer** has an **Install the ai-instances command** checkbox, ticked by default. It puts the command in `~/.local/bin` of the user running the installer, updates an older one, and leaves the same or a newer version alone. It tells you if that folder is not on your `PATH`. Silent installs (`/S`) do the same; add `/nocli` to leave the command out.
+
+Uninstalling the app keeps the command and your instances. Remove the command with `ai-instances self uninstall`.
+
+**At start**, the app picks the CLI to use:
 
 1. the path set in **Settings**, if there is one;
 2. the installed `ai-instances`, if it is the same version or newer;

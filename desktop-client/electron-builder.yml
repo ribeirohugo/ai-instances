@@ -8,7 +8,8 @@ files:
   - package.json
 # The ai-instances program (../core, built into core-bin/ by
 # 'npm run build:core') ships with the app. The app uses it when the command
-# is not installed or is older, and can install it with 'self install'.
+# is not installed or is older, and can install it with 'self install'. The
+# Windows installer offers that too (build/installer.nsh).
 extraResources:
   - from: core-bin
     to: core
@@ -21,6 +22,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
 mac:
   category: public.app-category.developer-tools
   target: dmg
