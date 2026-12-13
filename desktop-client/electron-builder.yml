@@ -14,18 +14,31 @@ extraResources:
   - from: core-bin
     to: core
 asar: true
+# Where the app looks for new versions (src/main/installer.ts). Packaging writes
+# latest.yml and latest-linux.yml from it; the release workflow uploads them.
+publish:
+  provider: github
+  owner: ribeirohugo
+  repo: ai-instances
 win:
   target:
     - nsis
     - portable
+# File names without spaces: GitHub renames files that have them, and then
+# latest.yml would point at a file that does not exist.
 nsis:
+  artifactName: AI-Instances-Setup-${version}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   include: build/installer.nsh
+portable:
+  artifactName: AI-Instances-Portable-${version}.${ext}
 mac:
   category: public.app-category.developer-tools
   target: dmg
 linux:
   category: Development
   target: AppImage
+appImage:
+  artifactName: AI-Instances-${version}.${ext}

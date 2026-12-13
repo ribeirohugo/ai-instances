@@ -20,9 +20,9 @@ import {
 } from '@mui/material'
 import type { ReactNode } from 'react'
 import { api } from '../api'
-import { absoluteTime, formatSize, relativeTime, tildePath } from '../format'
+import { absoluteTime, cleanError, formatSize, relativeTime, tildePath } from '../format'
 import { useStore } from '../store'
-import { cleanError, EmptyState, InstanceAvatar, Mono, PageHeader } from './common'
+import { EmptyState, InstanceAvatar, Mono, PageHeader } from './common'
 import { CliMissing, matches } from './InstancesPage'
 
 export function RemovedPage(): ReactNode {

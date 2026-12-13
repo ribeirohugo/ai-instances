@@ -11,6 +11,7 @@ import { SettingsPage } from './components/SettingsPage'
 import { Sidebar } from './components/Sidebar'
 import { StatusBar } from './components/StatusBar'
 import { TitleBar } from './components/TitleBar'
+import { UpdateBanner } from './components/Update'
 import { StoreProvider, useStore } from './store'
 import { makeTheme } from './theme'
 
@@ -22,7 +23,7 @@ function Page(): ReactNode {
     case 'removed':
       return <RemovedPage />
     case 'settings':
-      return <SettingsPage />
+      return <SettingsPage tab={view.tab} />
     default:
       return <InstancesPage />
   }
@@ -38,7 +39,7 @@ function Notifications(): ReactNode {
     <Snackbar
       key={notice?.id}
       open={open}
-      autoHideDuration={notice?.severity === 'error' ? 9000 : 4000}
+      autoHideDuration={notice?.severity === 'error' || notice?.severity === 'warning' ? 9000 : 4000}
       onClose={(_e, reason) => reason !== 'clickaway' && close()}
       slotProps={{ transition: { onExited: dismissNotice } }}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -59,6 +60,7 @@ function Shell(): ReactNode {
       <Box sx={{ flex: 1, minHeight: 0, display: 'flex' }}>
         <Sidebar />
         <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+          <UpdateBanner />
           <Box component="main" sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
             <Page />
           </Box>

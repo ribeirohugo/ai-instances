@@ -37,7 +37,7 @@ ai-instances is meant for keeping accounts you're entitled to apart, for example
 <details>
 <summary><b>Does it send any data anywhere?</b></summary>
 
-The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry: its only network request is the plan usage check of Claude Code instances, sent to `api.anthropic.com`. You can turn it off in **Settings**. Commands of an AI that you run from the app, such as Codex's `doctor`, may go online themselves. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
+The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry. It makes two requests on its own: the plan usage check of Claude Code instances, sent to `api.anthropic.com`, and the update check, which asks GitHub for the latest release. You can turn each off in **Settings → Privacy**. Commands of an AI that you run from the app, such as Codex's `doctor`, may go online themselves. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
 
 </details>
 

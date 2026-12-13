@@ -10,7 +10,7 @@ Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, 
   <img alt="The instances list" src="assets/screenshots/instances-light.png">
 </picture>
 
-**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Login and plan usage](#login-and-plan-usage) · [Running status](#running-status) · [Privacy](#privacy) · [Platform notes](#platform-notes)
+**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Login and plan usage](#login-and-plan-usage) · [Running status](#running-status) · [Updates](#updates) · [Settings](#settings) · [Privacy](#privacy) · [Platform notes](#platform-notes)
 
 ---
 
@@ -20,14 +20,14 @@ Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, 
 
 | Platform | File |
 |---|---|
-| Windows | `AI Instances Setup <version>.exe` (installer) or `AI Instances <version>.exe` (portable) |
-| Linux | `AI Instances-<version>.AppImage` |
+| Windows | `AI-Instances-Setup-<version>.exe` (installer) or `AI-Instances-Portable-<version>.exe` |
+| Linux | `AI-Instances-<version>.AppImage` |
 | macOS | Not yet: build from source (below) |
 
 The builds aren't code-signed yet, so Windows SmartScreen asks you to confirm the first time (**More info → Run anyway**). Each file has a signed build provenance attestation, so you can check it was built by this repository's release workflow:
 
 ```sh
-gh attestation verify "AI Instances Setup <version>.exe" --repo ribeirohugo/ai-instances
+gh attestation verify AI-Instances-Setup-<version>.exe --repo ribeirohugo/ai-instances
 ```
 
 ### Build from source
@@ -144,7 +144,7 @@ Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `ai-instances` com
 | Login, Codex | `codex login status` with the instance's config | None |
 | Plan usage, Claude Code | The endpoint Claude Code's `/usage` reads, with the instance's OAuth token | `api.anthropic.com` only. Can be turned off |
 
-Neither check sends a prompt, so **neither uses tokens**. To keep the app fully offline, turn off **Settings → Privacy → Check plan usage**. The app then never reads a token, and shows a dash instead of usage.
+Neither check sends a prompt, so **neither uses tokens**. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
 
 - **When the login is checked:** when the list loads or refreshes (including when the window regains focus), every minute for running instances, and right after a session ends, since that is where `/login` and `/logout` happen.
 - **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes, after a session ends, and on **Recheck**. At most once every 15 seconds per instance.
@@ -164,11 +164,44 @@ Neither check sends a prompt, so **neither uses tokens**. To keep the app fully 
 
 A process that belongs to no instance counts as that AI's original, except those started by a launcher another tool made. Editors may run an AI in the background, which counts too. An instance started some other way (for example plain `claude` after `ai-instances env`) shows as idle. On Windows the app keeps one PowerShell process open for this, and lists processes every 8 seconds while the window is visible.
 
+## Updates
+
+The app looks for a new version on GitHub at start and every 6 hours. When there is one, it tells you above every page and in the status bar:
+
+1. **Download** gets it in the background. **Release notes** shows what changed, and **Later** hides the message until the next start.
+2. **Restart and install** closes the app, installs the new version and opens it again. Instances open in a terminal keep running.
+
+Nothing is installed until you say so. Each version of the app comes with the matching `ai-instances`. On Windows, the update also updates the installed command, if you have it; on Linux, the app offers to when it starts.
+
+| Copy of the app | Updates itself |
+|---|---|
+| Windows installer | Yes. If it was installed for all users, Windows asks for administrator rights |
+| Linux AppImage | Yes |
+| Windows portable, macOS | No: it tells you, and opens the release page |
+
+**Settings → Updates** shows the versions, checks on demand, and has the options to check and to download automatically. Versions up to 0.3.0 don't have this: update those once by hand, from [Releases](https://github.com/ribeirohugo/ai-instances/releases).
+
+## Settings
+
+| Tab | What's in it |
+|---|---|
+| **Appearance** | Theme: system, light or dark |
+| **Terminal** | Which terminal opens instances and in which folder, and what the terminal panel shows |
+| **Command line** | The `ai-instances` in use, installing or updating it, a custom path, and the versions of your AIs |
+| **Updates** | Versions, checking for updates and downloading them |
+| **Privacy** | The network requests the app makes |
+| **Export and import** | Saving the settings to a file, and loading them from one |
+| **About** | Versions and links |
+
+**Export** writes the app's settings to a JSON file. **Import** replaces the current settings with those of such a file; settings the file doesn't have stay as they are. Two things may be left out, and the app tells you: the custom path of `ai-instances`, because that is a program the app runs, and the start folder when it doesn't exist on this computer. Instances, logins and history are never part of the file.
+
 ## Privacy
 
-- **No telemetry**, no analytics, no update checks.
-- The plan usage check is the only network request. It reads the OAuth token from a Claude Code instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
-- **Settings → Privacy → Check plan usage** turns it off. The setting is enforced in the app's main process, so with it off no token is read and nothing is sent.
+- **No telemetry** and no analytics.
+- The app makes two network requests on its own. With both off in **Settings → Privacy**, it stays offline unless you check for updates yourself.
+- **Check for updates** asks `api.github.com` for the latest release. It sends no login, and nothing about your instances. Downloads come from GitHub too.
+- **Check plan usage** reads the OAuth token from a Claude Code instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
+- Both settings are enforced in the app's main process: with plan usage off, no token is read and nothing is sent.
 - App preferences are stored in Electron's user data folder.
 
 ## Platform notes

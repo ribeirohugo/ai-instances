@@ -11,21 +11,26 @@ import type {
   PlanUsage,
   RunningMap,
   StartOptions,
-  SystemInfo
+  SystemInfo,
+  UpdateState
 } from '../../shared/types'
-import { DEFAULT_SETTINGS } from '../../shared/types'
+import { DEFAULT_SETTINGS, NO_UPDATE } from '../../shared/types'
 import { actionCommand, getAction, type ActionId } from '../../shared/actions'
 import { toolFor } from '../../shared/names'
 import { api } from './api'
+import { cleanError } from './format'
 
 /** overview, actions, shell, inspect, or the name of a config file. */
 export type InstanceTab = string
+
+export const SETTINGS_TABS = ['appearance', 'terminal', 'command-line', 'updates', 'privacy', 'backup', 'about'] as const
+export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 export type View =
   | { page: 'instances' }
   | { page: 'instance'; name: string; tab?: InstanceTab }
   | { page: 'removed' }
-  | { page: 'settings' }
+  | { page: 'settings'; tab?: SettingsTab }
 
 export type DialogState =
   | { kind: 'create'; from?: string }
@@ -64,6 +69,8 @@ interface Store {
   loadError: string | null
   refreshing: boolean
   settings: AppSettings
+  /** A newer version of the app, and how far its installation is. */
+  update: UpdateState
   runs: CliRun[]
   view: View
   query: string
@@ -76,6 +83,8 @@ interface Store {
   /** Checks an instance's login and usage again now. */
   recheck(name: string): Promise<void>
   updateSettings(patch: Partial<AppSettings>): Promise<void>
+  exportSettings(): Promise<void>
+  importSettings(): Promise<void>
   navigate(view: View): void
   setQuery(q: string): void
   setConsoleOpen(open: boolean): void
@@ -111,13 +120,13 @@ export function useStore(): Store {
   return s
 }
 
-/** Reads the start page from the URL hash, e.g. #instance/copilot-work/settings.json, #removed&console or #instances&create. */
+/** Reads the start page from the URL hash, e.g. #instance/copilot-work/settings.json, #settings/updates, #removed&console or #instances&create. */
 function initialView(): { view: View; console: boolean; create: boolean } {
   const [path, ...flags] = window.location.hash.replace(/^#/, '').split('&')
   const parts = path.split('/')
   let view: View = { page: 'instances' }
   if (parts[0] === 'removed') view = { page: 'removed' }
-  else if (parts[0] === 'settings') view = { page: 'settings' }
+  else if (parts[0] === 'settings') view = { page: 'settings', tab: SETTINGS_TABS.find((t) => t === parts[1]) }
   else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] }
   return { view, console: flags.includes('console'), create: flags.includes('create') }
 }
@@ -147,6 +156,8 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   // True from the start: the first load begins on mount.
   const [refreshing, setRefreshing] = useState(true)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const settingsRef = useRef<AppSettings>(DEFAULT_SETTINGS)
+  const [update, setUpdate] = useState<UpdateState>(NO_UPDATE)
   const [runs, setRuns] = useState<CliRun[]>([])
   const [view, setView] = useState<View>(start0.view)
   const [query, setQuery] = useState('')
@@ -286,10 +297,18 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         return next.length > MAX_RUNS ? next.slice(next.length - MAX_RUNS) : next
       })
     )
-    void api.getSettings().then(setSettings)
+    const offUpdate = api.onUpdate(setUpdate)
+    void api.getUpdate().then(setUpdate)
+    void api.getSettings().then((s) => {
+      settingsRef.current = s
+      setSettings(s)
+    })
     void api.getSystemInfo().then(setSystem)
     void loadInstances() // `refreshing` starts out true.
-    return off
+    return () => {
+      off()
+      offUpdate()
+    }
   }, [loadInstances])
 
   useEffect(() => {
@@ -316,23 +335,51 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     }
   }, [refresh, refreshRunning, checkLogins])
 
-  const updateSettings = useCallback(
-    async (patch: Partial<AppSettings>) => {
-      const next = await api.setSettings(patch)
+  /** Shows saved settings, and reloads what depends on the ones that changed. */
+  const applySettings = useCallback(
+    async (next: AppSettings) => {
+      const before = settingsRef.current
+      settingsRef.current = next
       setSettings(next)
-      if (patch.checkUsage !== undefined) {
+      if (next.checkUsage !== before.checkUsage) {
         // Forget usage fetched under the old setting, then check again.
         usageRef.current = {}
         setUsage({})
         await refresh()
       }
-      if (patch.cliPath !== undefined) {
+      if (next.cliPath !== before.cliPath) {
         await refreshSystem()
         await refresh()
       }
     },
     [refresh, refreshSystem]
   )
+
+  const updateSettings = useCallback(
+    async (patch: Partial<AppSettings>) => applySettings(await api.setSettings(patch)),
+    [applySettings]
+  )
+
+  const exportSettings = useCallback(async () => {
+    try {
+      const path = await api.exportSettings()
+      if (path) notify(`Settings exported to ${path}`, 'success')
+    } catch (err) {
+      notify(`Could not export the settings: ${cleanError(err)}`, 'error')
+    }
+  }, [notify])
+
+  const importSettings = useCallback(async () => {
+    try {
+      const result = await api.importSettings()
+      if (!result) return
+      if (result.skipped.length === 0) notify('Settings imported', 'success')
+      else notify(`Settings imported, except ${result.skipped.join('; ')}`, 'warning')
+      await applySettings(result.settings)
+    } catch (err) {
+      notify(cleanError(err), 'error')
+    }
+  }, [applySettings, notify])
 
   /** Runs a CLI command that changes instances, then reports and refreshes. */
   const mutate = useCallback(
@@ -420,6 +467,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     loadError,
     refreshing,
     settings,
+    update,
     runs,
     view,
     query,
@@ -431,6 +479,8 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     refreshSystem,
     recheck,
     updateSettings,
+    exportSettings,
+    importSettings,
     navigate: (v) => {
       setView(v)
       if (v.page !== 'instances') setQuery('')

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import type { Api, CliRun } from '../shared/types'
+import type { Api, CliRun, UpdateState } from '../shared/types'
 
 const api: Api = {
   platform: process.platform,
@@ -29,6 +29,17 @@ const api: Api = {
   copyText: (text) => ipcRenderer.invoke('clipboard:write', text),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   setSettings: (patch) => ipcRenderer.invoke('settings:set', patch),
+  exportSettings: () => ipcRenderer.invoke('settings:export'),
+  importSettings: () => ipcRenderer.invoke('settings:import'),
+  getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkForUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdate: (listener) => {
+    const handler = (_e: IpcRendererEvent, state: UpdateState): void => listener(state)
+    ipcRenderer.on('update:state', handler)
+    return () => ipcRenderer.removeListener('update:state', handler)
+  },
   setTitleBarColors: (color, symbolColor) => ipcRenderer.send('window:titleBarColors', color, symbolColor),
   onCliRun: (listener) => {
     const handler = (_e: IpcRendererEvent, run: CliRun): void => listener(run)

@@ -148,9 +148,15 @@ export interface AppSettings {
   /**
    * Fetch plan usage from api.anthropic.com with the OAuth token of each
    * Claude Code instance.
-   * Off: the app makes no network requests at all.
    */
   checkUsage: boolean
+  /**
+   * Look for a new version of the app on GitHub, at start and a few times a day.
+   * With this and checkUsage off, the app makes no network requests on its own.
+   */
+  checkUpdates: boolean
+  /** Download a new version as soon as it is found. Installing it is always up to the user. */
+  downloadUpdates: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -159,7 +165,53 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultCwd: '',
   cliPath: '',
   showBackground: false,
-  checkUsage: true
+  checkUsage: true,
+  checkUpdates: true,
+  downloadUpdates: false
+}
+
+/** What importing a settings file did. */
+export interface SettingsImport {
+  settings: AppSettings
+  /** Settings of the file that were left out, and why. */
+  skipped: string[]
+}
+
+/**
+ * - idle: no newer version known (not checked yet, or up to date: see checkedAt).
+ * - available: there is a newer version.
+ * - downloading, ready: it is being downloaded, or waits for a restart to be installed.
+ * - installing: the app is about to quit and install it.
+ */
+export type UpdatePhase = 'idle' | 'available' | 'downloading' | 'ready' | 'installing'
+
+/** What the app knows about a newer version of itself (and of the CLI it ships with). */
+export interface UpdateState {
+  phase: UpdatePhase
+  checking: boolean
+  /** The newer version, e.g. `0.4.0`; null when there is none. */
+  version: string | null
+  /** Its release page. */
+  url: string | null
+  /** False when the app cannot replace itself: the user downloads it from the release page. */
+  canInstall: boolean
+  /** Download progress, 0-100. */
+  percent: number
+  /** Why the last check, download or installation failed. */
+  error: string | null
+  /** When the last successful check ended. */
+  checkedAt: number | null
+}
+
+export const NO_UPDATE: UpdateState = {
+  phase: 'idle',
+  checking: false,
+  version: null,
+  url: null,
+  canInstall: false,
+  percent: 0,
+  error: null,
+  checkedAt: null
 }
 
 export type CreateSource = { kind: 'empty' } | { kind: 'original' } | { kind: 'instance'; name: string }
@@ -219,6 +271,17 @@ export interface Api {
   copyText(text: string): Promise<void>
   getSettings(): Promise<AppSettings>
   setSettings(patch: Partial<AppSettings>): Promise<AppSettings>
+  /** Saves the app's settings to a file the user picks. Returns its path, or null when cancelled. */
+  exportSettings(): Promise<string | null>
+  /** Applies a settings file the user picks. Null when cancelled. */
+  importSettings(): Promise<SettingsImport | null>
+  getUpdate(): Promise<UpdateState>
+  /** Looks for a new version now. */
+  checkForUpdate(): Promise<UpdateState>
+  downloadUpdate(): Promise<void>
+  /** Quits the app, installs the downloaded version and starts it. */
+  installUpdate(): Promise<void>
+  onUpdate(listener: (state: UpdateState) => void): () => void
   setTitleBarColors(color: string, symbolColor: string): void
   onCliRun(listener: (run: CliRun) => void): () => void
 }

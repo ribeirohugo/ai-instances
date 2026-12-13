@@ -119,7 +119,7 @@ It runs `install.ps1` for you, so it does exactly the same thing.
 
 The installer downloads the release for your system, **verifies its checksum**, and puts `ai-instances` in `~/.local/bin`, the same folder the native Claude Code installer uses. Open a new terminal afterwards.
 
-- **Update:** run the installer again. It never replaces a newer version.
+- **Update:** run the installer again. It never replaces a newer version. The desktop app updates itself and the command.
 - **Pin a version:** set `AI_INSTANCES_VERSION=v0.1.0` before running it.
 - **From source** (Go 1.27): `cd core && go run ./cmd/ai-instances self install`
 - **Desktop app:** it comes with the CLI. The Windows installer installs the command too, unless you untick it; everywhere else the app offers to when it starts. See [Desktop app](#%EF%B8%8F-desktop-app).
@@ -194,8 +194,10 @@ A visual home for all your instances. It is built with Electron, React and Mater
 - **Edit:** the settings and instructions of each instance: `settings.json`, `CLAUDE.md`, `copilot-instructions.md`, `mcp-config.json`, `config.toml`, `AGENTS.md`.
 - **Built-in terminal panel** (<kbd>Ctrl</kbd>+<kbd>`</kbd>): shows every command the app runs, and lets you type your own.
 - **Light and dark** themes that follow your system.
+- **Updates:** the app tells you when there is a new version, and downloads and installs it when you say so. The CLI comes with it.
+- **Settings** in tabs, which you can export to a file and import on another computer.
 
-The login and usage checks never send a prompt, so they never use tokens. The usage check is the app's only network request, and you can turn it off in **Settings**. Read the **[Desktop app guide →](docs/desktop-app.md)**
+The login and usage checks never send a prompt, so they never use tokens. The app makes only two network requests on its own, the usage check and the update check, and you can turn each off in **Settings → Privacy**. Read the **[Desktop app guide →](docs/desktop-app.md)**
 
 ## 🧠 How it works
 
@@ -265,7 +267,7 @@ A setting is only added if it isn't there already, so your own status line is ke
 - ✅ **It only touches its own files.** Launchers carry a `ai-instance-managed` marker and config folders a `.ai-instance` tag. `ls`, `rm`, `rename` and `prune` ignore everything else.
 - ✅ **Logins are never copied.** `--copy-config` and `clone` copy an allowlist of setup files. Copilot's MCP servers are left out too, because that file often holds tokens.
 - ✅ **Deletes are deliberate.** `rm` keeps the config folder by default, and `--purge` asks you to type the name.
-- ✅ **No telemetry.** The CLI never uses the network. The desktop app's only request is the optional plan usage check of Claude Code, sent to `api.anthropic.com` and nowhere else.
+- ✅ **No telemetry.** The CLI never uses the network. The desktop app makes two, both optional: the plan usage check of Claude Code, sent to `api.anthropic.com`, and the update check, which asks GitHub for the latest release.
 - ✅ **Tested for all of this.** The end-to-end tests run the real binary against a throwaway home folder on Linux, on every push.
 
 > [!IMPORTANT]

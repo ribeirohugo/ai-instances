@@ -17,7 +17,7 @@ import { toolFor } from '../../../shared/names'
 import type { Instance } from '../../../shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
-import { cleanError } from './common'
+import { cleanError } from '../format'
 
 /** The "⋮" menu of an instance, used in the list and on the details page. */
 export function InstanceMenu({ instance, running }: { instance: Instance; running: boolean }): ReactNode {

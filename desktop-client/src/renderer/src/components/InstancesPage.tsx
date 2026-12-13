@@ -37,9 +37,9 @@ import { toolFor } from '../../../shared/names'
 import { TOOL_IDS, TOOLS, type ToolId } from '../../../shared/tools'
 import type { Instance, LoginStatus } from '../../../shared/types'
 import { api, isWindows, REPO_URL } from '../api'
-import { absoluteTime, formatSize, planLabel, relativeTime, tildePath } from '../format'
+import { absoluteTime, cleanError, formatSize, planLabel, relativeTime, tildePath } from '../format'
 import { useStore } from '../store'
-import { cleanError, CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, ToolLabel, UsageMini } from './common'
+import { CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, ToolLabel, UsageMini } from './common'
 import { InstanceMenu } from './InstanceMenu'
 
 type SortKey = 'name' | 'tool' | 'status' | 'account' | 'usage' | 'lastUsed' | 'size'
@@ -113,7 +113,7 @@ export function CliMissing(): ReactNode {
       severity="error"
       sx={{ mb: 2 }}
       action={
-        <Button color="inherit" size="small" onClick={() => navigate({ page: 'settings' })}>
+        <Button color="inherit" size="small" onClick={() => navigate({ page: 'settings', tab: 'command-line' })}>
           Settings
         </Button>
       }

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react'
 import { TOOLS } from '../../../shared/tools'
 import { useStore } from '../store'
 import { StatusDot } from './common'
+import { UpdateStatus } from './Update'
 
 const SOURCE_LABEL = { installed: 'installed', bundled: 'bundled with the app', custom: 'custom path', none: '' }
 
@@ -29,7 +30,7 @@ export function StatusBar(): ReactNode {
       }}
     >
       <Tooltip title={system?.cli.path ?? ''}>
-        <ButtonBase onClick={() => navigate({ page: 'settings' })} sx={{ borderRadius: 1, px: 0.75, py: 0.25, gap: 1 }}>
+        <ButtonBase onClick={() => navigate({ page: 'settings', tab: 'command-line' })} sx={{ borderRadius: 1, px: 0.75, py: 0.25, gap: 1 }}>
           <Box
             component="span"
             sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: !system ? 'text.disabled' : cliOk ? 'success.main' : 'error.main' }}
@@ -68,6 +69,8 @@ export function StatusBar(): ReactNode {
       )}
 
       <Box sx={{ flex: 1 }} />
+
+      <UpdateStatus />
 
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <StatusDot running={runningCount > 0} size={7} />

@@ -56,6 +56,12 @@ builds `../core` for the target into `core-bin/`, which is bundled into the
 package (`resources/core`). Set `AI_INSTANCES_VERSION` to stamp a release
 version on it. Run `npm run build:core` once before `npm run dev` too.
 
+`electron-builder.yml` names the files without spaces, and packaging writes
+`latest.yml` (`latest-linux.yml`), which installed copies of the app read to
+update themselves. The release workflow uploads it after the files it names;
+until it is there, the app only links to the release page. In development the
+app checks for new versions but does not install them.
+
 The Windows installer also offers to install the `ai-instances` command, and
 the uninstaller offers to delete the instances and the command, with pages added
 in `build/installer.nsh`. To try them without touching your own installation,
@@ -93,7 +99,9 @@ src/
     paths.ts       folders, files and environment of an instance
     processes.ts   running-status detection
     terminal.ts    opens an instance in a terminal window
-    settings.ts    app preferences (stored in Electron's userData folder)
+    settings.ts    app preferences (stored in Electron's userData folder), export and import
+    updater.ts     finds new versions, and tracks their download and installation
+    installer.ts   downloads and installs them (electron-updater)
     index.ts       window and IPC handlers
   preload/       the window.api bridge (context-isolated)
   shared/        types, AIs, actions and name rules used by both sides
@@ -102,7 +110,7 @@ src/
 ```
 
 For screenshots and debugging, `AI_INSTANCES_DESKTOP_VIEW` opens a given
-page (e.g. `instance/copilot-work/settings.json&console`) and
+page (e.g. `instance/copilot-work/settings.json&console` or `settings/updates`) and
 `AI_INSTANCES_DESKTOP_SCREENSHOT=<file.png>` saves a screenshot of the
 window after it loads, then quits.
 

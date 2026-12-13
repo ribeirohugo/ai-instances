@@ -23,7 +23,9 @@ You'll get an acknowledgement as soon as possible, and a fix or mitigation will 
 | **Copying** | `--copy-config`, `--from` and `clone` copy an allowlist of setup files. Logins, state files, history and sessions are never copied, nor Copilot's `mcp-config.json` and `providers.json`, which often hold tokens. Settings files are copied as they are, so a token you wrote in `settings.json` or Codex's `config.toml` is copied with them |
 | **Deleting** | `rm --purge` and `prune` delete config folders, after asking, and `prune` only those with the `.ai-instance` tag. A Copilot login stays in the system keychain until you `/logout` |
 | **Network (CLI)** | None. The CLI works entirely offline. The install scripts download a release from GitHub and verify its SHA-256 checksum before running it |
-| **Network (desktop app)** | The plan usage check, for Claude Code only, reads the instance's OAuth access token and sends it **only** to `api.anthropic.com`. It is never logged, and never renewed by the app. Turn it off in **Settings → Privacy** and the app reads no token and makes no request. There is no telemetry |
+| **Network (desktop app)** | The plan usage check, for Claude Code only, reads the instance's OAuth access token and sends it **only** to `api.anthropic.com`. It is never logged, and never renewed by the app. Turn it off in **Settings → Privacy** and the app reads no token. The update check asks `api.github.com` for the latest release, without any login; it can be turned off there too. With both off, the app makes no request on its own. There is no telemetry |
+| **Updates (desktop app)** | A new version is downloaded from this repository's GitHub releases, over HTTPS, and only after you ask for it (or turn on automatic downloads). Its SHA-512 is checked against the release's `latest.yml` before it can be installed, and installing always waits for you. The builds aren't code-signed, so there is no publisher signature to check; verify the attestation yourself if you need to know where a file came from |
+| **Importing settings (desktop app)** | A settings file can't set the path of the `ai-instances` program, so importing someone else's file can't make the app run anything |
 | **Command execution** | The desktop app's actions come from a fixed allowlist (`desktop-client/src/shared/actions.ts`). The UI can't make it run anything else |
 
 ## Verifying a download
@@ -42,7 +44,7 @@ It succeeds only if the file was built by this repository's `.github/workflows/r
 
 ## Supported versions
 
-Security fixes go into the latest release. Update by running the installer again:
+Security fixes go into the latest release. The desktop app tells you when there is one, and updates the command too. Without it, update by running the installer again:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.sh | sh

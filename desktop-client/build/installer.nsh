@@ -4,7 +4,9 @@
 #   too, with the copy that ships with the app (resources\core). It runs
 #   'ai-instances self install', which updates an older command and leaves the
 #   same or a newer one alone. Silent installs (/S) install the command as
-#   well; /nocli leaves it out.
+#   well; /nocli leaves it out. Updates from the app, which run silently with
+#   --updated, only update a command that is installed: they never bring back
+#   one the user left out or removed.
 # - The uninstaller has a page that offers to delete the instances and the
 #   command too. Nothing is ticked: by default only the app goes. Instances are
 #   deleted only after a second question that names them, and the originals are
@@ -77,6 +79,12 @@
     ReadEnvStr $2 "AI_INSTANCE_BIN"
     ${If} $2 == ""
       StrCpy $2 "$PROFILE\.local\bin"
+    ${EndIf}
+    ${If} ${isUpdated}
+    ${AndIfNot} ${FileExists} "$2\ai-instances.exe"
+      StrCpy $0 "0"
+      StrCpy $1 ""
+      Return
     ${EndIf}
     nsExec::ExecToStack /TIMEOUT=60000 '"$INSTDIR\resources\core\ai-instances.exe" self install'
     Pop $0

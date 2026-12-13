@@ -197,11 +197,6 @@ export function EquivalentCommand({ command }: { command: string }): ReactNode {
   return <CommandBox command={command} label="Equivalent command" />
 }
 
-/** Removes Electron's "Error invoking remote method" prefix from IPC errors. */
-export function cleanError(err: unknown): string {
-  return String((err as Error)?.message ?? err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
-}
-
 // ---- login and usage -------------------------------------------------------------
 
 const LOGIN_TEXT: Record<LoginState, string> = {

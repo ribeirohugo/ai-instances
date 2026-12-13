@@ -1,16 +1,26 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isOriginal, isTarget, isValidName, toolFor } from '../shared/names'
 import { TOOLS, type ToolId } from '../shared/tools'
-import type { AppSettings, CreateOptions, EnvShell, LoginStatus, StartOptions, SystemInfo } from '../shared/types'
+import type {
+  AppSettings,
+  CreateOptions,
+  EnvShell,
+  LoginStatus,
+  SettingsImport,
+  StartOptions,
+  SystemInfo
+} from '../shared/types'
 import { checkLogin, checkUsage, usageOff } from './account'
 import { runAction } from './actions'
 import { Cli, splitArgs, toolVersion } from './cli'
+import { createInstaller } from './installer'
 import { binDir, configDir, home, isMac, isWindows, launcherPath } from './paths'
 import { getRunning, stopProcessWorker } from './processes'
-import { SettingsStore } from './settings'
+import { exportSettings, readSettingsFile, SettingsStore } from './settings'
 import { hasWindowsTerminal, openTerminal } from './terminal'
+import { Updater } from './updater'
 
 const HEADER_HEIGHT = 48
 
@@ -26,6 +36,16 @@ const cli = new Cli({
   customPath: () => settings.get().cliPath,
   onRun: (run) => {
     if (win && !win.isDestroyed()) win.webContents.send('cli:run', run)
+  }
+})
+
+const updater: Updater = new Updater({
+  current: app.getVersion(),
+  installer: createInstaller((err) => updater.installFailed(err)),
+  fetch: (url, init) => net.fetch(url, init),
+  settings: () => settings.get(),
+  onState: (state) => {
+    if (win && !win.isDestroyed()) win.webContents.send('update:state', state)
   }
 })
 
@@ -93,6 +113,21 @@ function isDir(p: string): boolean {
     return false
   }
 }
+
+/** Changes settings and applies them where they matter in this process. */
+function applySettings(patch: Partial<AppSettings>): AppSettings {
+  const before = settings.get()
+  const next = settings.update(patch)
+  nativeTheme.themeSource = next.theme
+  if (next.cliPath !== before.cliPath) systemInfo = null
+  // Just turned on: check now, not in a few hours.
+  if ((next.checkUpdates && !before.checkUpdates) || (next.downloadUpdates && !before.downloadUpdates)) updater.start()
+  return next
+}
+
+const SETTINGS_FILTERS = [{ name: 'Settings', extensions: ['json'] }]
+/** No settings file comes close to this. */
+const MAX_SETTINGS_BYTES = 1024 * 1024
 
 async function startInstance(name: string, options: StartOptions = {}): Promise<void> {
   const s = settings.get()
@@ -261,13 +296,37 @@ function registerIpc(): void {
 
   ipcMain.handle('settings:get', () => settings.get())
 
-  ipcMain.handle('settings:set', (_e, patch: Partial<AppSettings>) => {
-    const before = settings.get()
-    const next = settings.update(patch)
-    nativeTheme.themeSource = next.theme
-    if (next.cliPath !== before.cliPath) systemInfo = null
-    return next
+  ipcMain.handle('settings:set', (_e, patch: Partial<AppSettings>) => applySettings(patch))
+
+  ipcMain.handle('settings:export', async () => {
+    const r = await dialog.showSaveDialog(win!, {
+      title: 'Export settings',
+      defaultPath: join(app.getPath('documents'), 'ai-instances-settings.json'),
+      filters: SETTINGS_FILTERS
+    })
+    if (r.canceled || !r.filePath) return null
+    writeFileSync(r.filePath, exportSettings(settings.get(), app.getVersion()), 'utf8')
+    return r.filePath
   })
+
+  ipcMain.handle('settings:import', async (): Promise<SettingsImport | null> => {
+    const r = await dialog.showOpenDialog(win!, {
+      title: 'Import settings',
+      defaultPath: app.getPath('documents'),
+      properties: ['openFile'],
+      filters: SETTINGS_FILTERS
+    })
+    const path = r.canceled ? undefined : r.filePaths[0]
+    if (!path) return null
+    if (statSync(path).size > MAX_SETTINGS_BYTES) throw new Error('This file is too large to be a settings file')
+    const { patch, skipped } = readSettingsFile(readFileSync(path, 'utf8'), isDir)
+    return { settings: applySettings(patch), skipped }
+  })
+
+  ipcMain.handle('update:get', () => updater.get())
+  ipcMain.handle('update:check', () => updater.check())
+  ipcMain.handle('update:download', () => updater.download())
+  ipcMain.handle('update:install', () => updater.install())
 
   ipcMain.on('window:titleBarColors', (_e, color: string, symbolColor: string) => {
     if (win && !isMac && typeof color === 'string' && typeof symbolColor === 'string') {
@@ -356,6 +415,7 @@ if (!app.requestSingleInstanceLock()) {
     if (isWindows) app.setAppUserModelId('io.github.ribeirohugo.ai-instances-desktop')
     registerIpc()
     createWindow()
+    updater.start()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })

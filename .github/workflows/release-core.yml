@@ -3,7 +3,8 @@ name: Release
 # Publishes a GitHub release when a version tag is pushed, e.g.:
 #   git tag v0.1.0 && git push origin v0.1.0
 # It holds the ai-instances binaries for Linux, macOS and Windows, the
-# desktop app for Windows and Linux, and a signed build provenance
+# desktop app for Windows and Linux (with the latest*.yml files installed
+# copies of the app read to update themselves), and a signed build provenance
 # attestation for every file, so anyone can check that a download was built
 # here from this repository:
 #   gh attestation verify <file> --repo ribeirohugo/ai-instances
@@ -62,7 +63,7 @@ jobs:
         include:
           - os: windows-latest
             dist: dist:win
-            files: dist/*.exe
+            files: dist/*.exe dist/*.exe.blockmap
           - os: ubuntu-latest
             dist: dist:linux
             files: dist/*.AppImage
@@ -100,9 +101,17 @@ jobs:
 
       - uses: actions/attest-build-provenance@v3
         with:
-          subject-path: desktop-client/${{ matrix.files }}
+          subject-path: |
+            desktop-client/dist/*.exe
+            desktop-client/dist/*.exe.blockmap
+            desktop-client/dist/*.AppImage
+            desktop-client/dist/latest*.yml
 
+      # latest*.yml goes last: the app offers to install a version once that
+      # file is there, so the files it names must be there too.
       - name: Upload to the release
-        run: gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
+        run: |
+          gh release upload "$GITHUB_REF_NAME" ${{ matrix.files }} --clobber
+          gh release upload "$GITHUB_REF_NAME" dist/latest*.yml --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

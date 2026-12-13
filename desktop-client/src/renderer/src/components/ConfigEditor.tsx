@@ -7,7 +7,7 @@ import type { ConfigFileInfo } from '../../../shared/tools'
 import { api } from '../api'
 import { useStore } from '../store'
 import { MONO } from '../theme'
-import { cleanError } from './common'
+import { cleanError } from '../format'
 
 function jsonProblem(text: string): string | null {
   if (!text.trim()) return null

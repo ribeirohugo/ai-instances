@@ -182,7 +182,7 @@ Deleting a Copilot instance does not delete its login from the system keychain. 
 
 ## Update and uninstall
 
-**Update:** run the installer again. `self status` tells you whether the installed version is older.
+**Update:** run the installer again. `self status` tells you whether the installed version is older. With the desktop app, update the app instead: it [tells you about new versions](desktop-app.md#updates), and brings the command up to date too.
 
 **Uninstall:**
 
