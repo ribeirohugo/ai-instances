@@ -1,5 +1,5 @@
-// The bottom terminal panel: every claude-instances command the app runs, with
-// its output, and a prompt to run any claude-instances command directly.
+// The bottom terminal panel: every ai-instances command the app runs, with
+// its output, and a prompt to run any ai-instances command directly.
 
 import CloseRounded from '@mui/icons-material/CloseRounded'
 import DeleteSweepOutlined from '@mui/icons-material/DeleteSweepOutlined'
@@ -107,7 +107,7 @@ export function ConsolePanel(): ReactNode {
         <Typography sx={{ fontSize: 12.5, fontWeight: 600, flex: 1 }}>
           Terminal{' '}
           <Box component="span" sx={{ color: '#6b7280', fontWeight: 400 }}>
-            · commands run through claude-instances
+            · commands run through ai-instances
           </Box>
         </Typography>
         <Tooltip title="Clear">
@@ -129,7 +129,7 @@ export function ConsolePanel(): ReactNode {
       >
         {visible.length === 0 && (
           <Box sx={{ color: '#6b7280' }}>
-            Commands the app runs appear here. Type any claude-instances command below, e.g. <b>ls -a</b>, <b>inspect work</b> or{' '}
+            Commands the app runs appear here. Type any ai-instances command below, e.g. <b>ls -a</b>, <b>inspect claude-work</b> or{' '}
             <b>help</b>.
           </Box>
         )}
@@ -143,7 +143,7 @@ export function ConsolePanel(): ReactNode {
         sx={{ alignItems: 'center', px: 1.75, height: 38, borderTop: '1px solid rgba(255,255,255,0.07)', fontFamily: MONO, fontSize: 12.5 }}
       >
         <Box component="span" sx={{ color: '#7aa2ff', mr: 1, userSelect: 'none', whiteSpace: 'nowrap' }}>
-          claude-instances ❯
+          ai-instances ❯
         </Box>
         <Box
           component="input"

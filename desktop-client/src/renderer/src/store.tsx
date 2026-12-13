@@ -15,10 +15,11 @@ import type {
 } from '../../shared/types'
 import { DEFAULT_SETTINGS } from '../../shared/types'
 import { actionCommand, getAction, type ActionId } from '../../shared/actions'
-import { commandFor } from '../../shared/names'
+import { toolFor } from '../../shared/names'
 import { api } from './api'
 
-export type InstanceTab = 'overview' | 'actions' | 'settings' | 'memory' | 'keybindings' | 'shell' | 'inspect'
+/** overview, actions, shell, inspect, or the name of a config file. */
+export type InstanceTab = string
 
 export type View =
   | { page: 'instances' }
@@ -46,9 +47,9 @@ export interface Notice {
 interface Store {
   system: SystemInfo | null
   instances: Instance[] | null
-  /** Instances that can be started: main first, then the managed ones. */
+  /** Instances that can be started: the originals and the managed ones. */
   active: Instance[]
-  /** Instances claude-instances manages (active without main). */
+  /** Instances ai-instances manages (active without the originals). */
   managed: Instance[]
   removed: Instance[]
   running: RunningMap
@@ -58,7 +59,7 @@ interface Store {
   usage: Record<string, PlanUsage>
   /** Instances with a recheck in progress. */
   rechecking: Record<string, boolean>
-  /** Claude Code actions in progress, keyed `<name>:<action>`. */
+  /** Actions in progress, keyed `<name>:<action>`. */
   actionsBusy: Record<string, boolean>
   loadError: string | null
   refreshing: boolean
@@ -87,7 +88,7 @@ interface Store {
 
   start(name: string, options?: StartOptions): Promise<void>
   /**
-   * Runs a Claude Code action for an instance (log out, doctor, ...). Actions
+   * Runs an action of an instance's AI (log out, doctor, ...). Actions
    * that need confirming open their dialog unless `confirmed`.
    */
   runAction(name: string, action: ActionId, confirmed?: boolean): Promise<boolean>
@@ -97,7 +98,7 @@ interface Store {
   remove(names: string[], purge: boolean): Promise<boolean>
   restore(name: string): Promise<boolean>
   prune(): Promise<boolean>
-  /** Installs or updates the claude-instances command with the copy bundled with the app. */
+  /** Installs or updates the ai-instances command with the copy bundled with the app. */
   installCli(): Promise<boolean>
   exec(line: string): Promise<CliRun>
 }
@@ -110,20 +111,20 @@ export function useStore(): Store {
   return s
 }
 
-/** Reads the start page from the URL hash, e.g. #instance/work/settings, #removed&console or #instances&create. */
+/** Reads the start page from the URL hash, e.g. #instance/copilot-work/settings.json, #removed&console or #instances&create. */
 function initialView(): { view: View; console: boolean; create: boolean } {
   const [path, ...flags] = window.location.hash.replace(/^#/, '').split('&')
   const parts = path.split('/')
   let view: View = { page: 'instances' }
   if (parts[0] === 'removed') view = { page: 'removed' }
   else if (parts[0] === 'settings') view = { page: 'settings' }
-  else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] as InstanceTab }
+  else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] }
   return { view, console: flags.includes('console'), create: flags.includes('create') }
 }
 
 function errorText(run: CliRun): string {
   const text = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/)[0] ?? ''
-  return text.replace(/^claude-instances:\s*/, '') || `Command failed with exit code ${run.exitCode}`
+  return text.replace(/^ai-instances:\s*/, '') || `Command failed with exit code ${run.exitCode}`
 }
 
 const MAX_RUNS = 300
@@ -197,6 +198,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         }
         // Locally fine, but the server refused it last time: keep saying so until usage is fetched again.
         if (u?.rejected && !forceUsage && Date.now() - u.checkedAt < USAGE_TTL_MS) result[n] = { ...status, state: 'rejected' }
+        if (!toolFor(n).usage) continue
         if (forceUsage || !u || Date.now() - u.checkedAt > USAGE_TTL_MS) fetches.push(fetchUsage(n))
       }
       setUsage(usageRef.current)
@@ -357,7 +359,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     async (name: string, options?: StartOptions) => {
       try {
         await api.start(name, options)
-        notify(`Opened ${commandFor(name)} in a new terminal`, 'success')
+        notify(`Opened ${name} in a new terminal`, 'success')
         window.setTimeout(() => void refreshRunning(), 4000)
       } catch (err) {
         notify((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error')
@@ -368,7 +370,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
 
   const runAction = useCallback(
     async (name: string, id: ActionId, confirmed = false): Promise<boolean> => {
-      const action = getAction(id)
+      const action = getAction(name, id)
       if (!action) return false
       if (action.confirm && !confirmed) {
         setDialog({ kind: 'action', name, action: id })
@@ -385,7 +387,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
           return false
         }
         if (action.terminal) {
-          notify(`Opened ${actionCommand(commandFor(name), action)} in a new terminal`, 'success')
+          notify(`Opened ${actionCommand(name, action)} in a new terminal`, 'success')
           window.setTimeout(() => void refreshRunning(), 4000)
         } else if (action.done) {
           notify(`${action.done} (${name})`, 'success')
@@ -474,7 +476,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
     installCli: async () => {
       const update = system?.cli.installAction === 'update'
-      const ok = await mutate(() => api.installCli(), update ? 'Updated the claude-instances command' : 'Installed the claude-instances command')
+      const ok = await mutate(() => api.installCli(), update ? 'Updated the ai-instances command' : 'Installed the ai-instances command')
       await refreshSystem()
       return ok
     },

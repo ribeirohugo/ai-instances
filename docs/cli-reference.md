@@ -1,25 +1,25 @@
 # 📖 CLI reference
 
-Everything `claude-instances` can do. Run `claude-instances <command> --help` for the same information in your terminal.
+Everything `ai-instances` can do. Run `ai-instances <command> --help` for the same information in your terminal.
 
 ```
-claude-instances create <name> [--copy-config | --from <name>] [--force] [--no-badge]
-claude-instances clone <src> <new> [--force] [--no-badge]
-claude-instances ls [-a] [-q] [-s] [--json]
-claude-instances run <name> [claude args...]
-claude-instances inspect <name> [--json]
-claude-instances rename <old> <new>
-claude-instances rm <name>... [--purge] [--yes]
-claude-instances prune [--yes]
-claude-instances env <name> [--unset] [--shell sh|powershell|cmd]
-claude-instances doctor [--json]
-claude-instances completion bash|zsh|fish|powershell
-claude-instances self status | install | uninstall
-claude-instances help | version
+ai-instances create <name> [--copy-config | --from <name>] [--force] [--no-badge]
+ai-instances clone <src> <new> [--force] [--no-badge]
+ai-instances ls [-a] [-q] [-s] [--json]
+ai-instances run <name> [args...]
+ai-instances inspect <name> [--json]
+ai-instances rename <old> <new>
+ai-instances rm <name>... [--purge] [--yes]
+ai-instances prune [--yes]
+ai-instances env [<name>] [--unset] [--shell sh|powershell|cmd]
+ai-instances doctor [--json]
+ai-instances completion bash|zsh|fish|powershell
+ai-instances self status | install | uninstall
+ai-instances help | version
 ```
 
 **Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`env`](#env) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
-**Also:** [Aliases](#aliases) · [Names](#names) · [The `main` instance](#the-main-instance) · [Environment variables](#environment-variables) · [JSON output](#json-output)
+**Also:** [Aliases](#aliases) · [Names](#names) · [Originals](#originals) · [Environment variables](#environment-variables) · [JSON output](#json-output)
 
 ---
 
@@ -27,31 +27,31 @@ claude-instances help | version
 
 ### `create`
 
-Creates the command `claude-<name>` and the config folder `~/.claude-instances/<name>`.
+Creates an instance: its command, and the config folder `~/.ai-instances/<name>`. The name starts with the AI it is for.
 
 ```sh
-claude-instances create work
-claude-instances create personal --copy-config
-claude-instances create client-b --from client-a
+ai-instances create claude-work
+ai-instances create copilot-personal --copy-config
+ai-instances create codex-client-b --from codex-client-a
 ```
 
 | Flag | Description |
 |---|---|
-| `--copy-config` | Copy `CLAUDE.md`, `settings.json`, `keybindings.json`, `skills/`, `agents/` and `commands/` from your main `~/.claude` |
-| `--from <name>` | Copy the same items from another instance instead (`main` means `~/.claude`) |
+| `--copy-config` | Copy the setup of your original of the same AI. [What is copied](how-it-works.md#the-three-ais) |
+| `--from <name>` | Copy the same items from another instance of the same AI instead |
 | `-f`, `--force` | Rewrite the launcher if it already exists |
-| `--no-badge` | Don't show the instance name in Claude Code (see [name badge](#name-badge)) |
+| `--no-badge` | Don't show the instance name inside the AI (see [name badge](#name-badge)) |
 
 If a config folder kept by an earlier `rm` exists for that name, `create` reuses it, which restores the instance.
 
 #### Name badge
 
-Unless you pass `--no-badge`, `create` adds two settings to the instance's `settings.json`. Each is added only if it isn't set already:
+For Claude Code and Copilot, unless you pass `--no-badge`, `create` adds two settings to the instance's `settings.json`. Codex has no setting for custom text. Each is added only if it isn't set already:
 
 ```json
 {
-  "statusLine": { "type": "command", "command": "echo claude-work" },
-  "companyAnnouncements": ["Claude Code instance: work"]
+  "statusLine": { "type": "command", "command": "echo copilot-work" },
+  "companyAnnouncements": ["GitHub Copilot CLI instance: copilot-work"]
 }
 ```
 
@@ -60,58 +60,59 @@ Unless you pass `--no-badge`, `create` adds two settings to the instance's `sett
 ### `clone`
 
 ```sh
-claude-instances clone <src> <new>
+ai-instances clone <src> <new>
 ```
 
-Creates `<new>` with the setup of `<src>`, exactly like `create <new> --from <src>`. `clone main <new>` is the same as `create <new> --copy-config`. Logins and history are never copied. Takes `--force` and `--no-badge`.
+Creates `<new>` with the setup of `<src>`, exactly like `create <new> --from <src>`. `clone copilot copilot-new` copies your original. Both must be the same AI. Logins and history are never copied. Takes `--force` and `--no-badge`.
 
 ### `ls`
 
-Lists your instances, with your main `claude` as the first row.
-
-```sh
-claude-instances ls
-```
+Lists, AI by AI, your original and then its instances. An AI that is neither installed nor used is left out.
 
 ```
-NAME           COMMAND              ACCOUNT                        LAST USED         CONFIG
-main           claude               me@example.com                 2026-12-11 09:35  ~/.claude
-personal       claude-personal      me@example.org                 2026-12-10 21:14  ~/.claude-instances/personal
-work           claude-work          me@acme.dev                    2026-12-11 14:52  ~/.claude-instances/work
+NAME                 AI                  ACCOUNT                        LAST USED         CONFIG
+claude               Claude Code         me@example.com                 2026-12-11 09:35  ~/.claude
+claude-work          Claude Code         me@acme.dev                    2026-12-11 14:52  ~/.ai-instances/claude-work
+copilot              GitHub Copilot CLI  octocat                        2026-12-10 21:14  ~/.copilot
+copilot-work         GitHub Copilot CLI  octocat-acme                   2026-12-11 15:20  ~/.ai-instances/copilot-work
+codex-work           OpenAI Codex CLI    (logged in)                    2026-12-11 16:03  ~/.ai-instances/codex-work
 ```
+
+`(logged in)` means there is a login, but the AI keeps the account's name with its credentials, which ai-instances does not open.
 
 | Flag | Description |
 |---|---|
 | `-a`, `--all` | Also list config folders left behind by `rm`, shown as `(removed)` |
 | `-s`, `--size` | Add a `SIZE` column with each config folder's size |
-| `-q`, `--quiet` | Names only, one per line, without `main`. Handy in scripts |
+| `-q`, `--quiet` | Names only, one per line, without the originals. Handy in scripts |
 | `--json` | Print JSON (see [JSON output](#json-output)) |
 
 ```sh
-# Example: run doctor in every instance
-for i in $(claude-instances ls -q); do claude-instances run "$i" doctor; done
+# Example: list the MCP servers of every instance
+for i in $(ai-instances ls -q); do ai-instances run "$i" mcp list; done
 ```
 
 ### `run`
 
 ```sh
-claude-instances run <name> [claude args...]
+ai-instances run <name> [args...]
 ```
 
-Starts an instance. Everything after the name goes to `claude`, so `run work -c` continues the last conversation. `run main` runs plain `claude`. The exit code is Claude Code's.
+Starts an instance. Everything after the name goes to the AI, so `run claude-work -c` continues the last conversation. `run copilot` runs your original, even in a shell where `env` pointed it at an instance. The exit code is the AI's.
 
-`claude-work` does the same thing directly. `run` is useful in scripts and when the launcher folder isn't on your `PATH`.
+Typing `claude-work` does the same thing. `run` is useful in scripts and when the launcher folder isn't on your `PATH`.
 
 ### `inspect`
 
 ```sh
-claude-instances inspect work
+ai-instances inspect claude-work
 ```
 
 ```
-Name:       work
+Name:       claude-work
+AI:         Claude Code
 Command:    claude-work
-Config:     ~/.claude-instances/work
+Config:     ~/.ai-instances/claude-work
 Launcher:   ~/.local/bin/claude-work
 Account:    me@acme.dev (Acme Inc.)
 Last used:  2026-12-11 14:52
@@ -123,15 +124,15 @@ Size:       29.6 MB
 ### `rename`
 
 ```sh
-claude-instances rename <old> <new>
+ai-instances rename <old> <new>
 ```
 
-Renames the command and moves the config folder. **Close the instance first.** On Windows, a running instance keeps its folder locked. `rename main` is refused.
+Renames the command and moves the config folder. **Close the instance first.** On Windows, a running instance keeps its folder locked. An instance can't be renamed to another AI, and originals can't be renamed.
 
 ### `rm`
 
 ```sh
-claude-instances rm <name>...
+ai-instances rm <name>...
 ```
 
 Removes the commands of one or more instances. **The config folders are kept**, so you can bring an instance back with `create <name>`, or delete it for good later with `prune`.
@@ -141,103 +142,114 @@ Removes the commands of one or more instances. **The config folders are kept**, 
 | `--purge` | Also delete the config folder (login, history, settings). Asks you to type the name |
 | `-y`, `--yes` | Don't ask for confirmation |
 
-`rm main` is refused.
+Originals can't be removed. A Copilot login stays in the system keychain: run `/logout` in the instance first to delete it.
 
 ### `prune`
 
 ```sh
-claude-instances prune [--yes]
+ai-instances prune [--yes]
 ```
 
-Deletes the config folders kept by earlier `rm`s. It asks first (`-y` skips the question), and it only deletes folders that carry the `.claude-instance` tag.
+Deletes the config folders kept by earlier `rm`s. It asks first (`-y` skips the question), and it only deletes folders that carry the `.ai-instance` tag.
 
 ### `env`
 
-Prints the shell line that makes plain `claude` use an instance in the **current shell only**:
+Prints the shell line that makes the plain command of an AI use an instance, in the **current shell only**:
 
 ```powershell
-claude-instances env work | iex            # PowerShell
+ai-instances env copilot-work | iex            # PowerShell
 ```
 
 ```sh
-eval "$(claude-instances env work)"        # bash, zsh, Git Bash
+eval "$(ai-instances env copilot-work)"        # bash, zsh, Git Bash
 ```
 
 ```bat
-for /f "delims=" %i in ('claude-instances env work --shell cmd') do %i
+for /f "delims=" %i in ('ai-instances env copilot-work --shell cmd') do %i
 ```
 
 | Flag | Description |
 |---|---|
-| `--shell <sh\|powershell\|cmd>` | The shell to print for. Defaults to this system's shell (Git Bash counts as `sh`), or to `CLAUDE_INSTANCES_SHELL` |
-| `-u`, `--unset` | Print the line that undoes it |
+| `--shell <sh\|powershell\|cmd>` | The shell to print for. Defaults to this system's shell (Git Bash counts as `sh`), or to `AI_INSTANCES_SHELL` |
+| `-u`, `--unset` | Print the line that undoes it, for the AI of `<name>`, or for all of them without a name |
 
-It sets `CLAUDE_CONFIG_DIR` and `CLAUDE_INSTANCE`. `env main` (or `--unset`) points `claude` back at `~/.claude`.
+It sets the AI's [config variable](how-it-works.md#the-three-ais) and `AI_INSTANCE`. `env copilot` points `copilot` back at your original.
 
 ---
 
-## claude-instances itself
+## ai-instances itself
 
 ### `doctor`
 
 Checks the setup and says how to fix what's wrong. It only reads, and never changes anything.
 
 ```
-$ claude-instances doctor
+$ ai-instances doctor
   ok    Claude Code ('claude') is on PATH
+  ok    GitHub Copilot CLI ('copilot') is on PATH
+  info  OpenAI Codex CLI ('codex') is not installed
+        Only needed if you want instances of it.
+        -> https://developers.openai.com/codex/cli
   ok    /home/me/.local/bin is on PATH
-  ok    2 instance(s), each launcher uses its own config folder
-  WARN  personal and work are logged in to the same account (me@example.com)
-        Fine if that's on purpose. Otherwise, start one of them and run /login with the other account.
-        -> claude-instances run work, then /login
-  ok    Plain 'claude' in this shell uses your main ~/.claude
+  ok    3 instance(s), each launcher uses its own config folder
+  info  No login of its own yet: copilot-personal
+        Until you run /login in it, Copilot may start with a login it finds elsewhere: another instance's, or the GitHub CLI's (gh).
+        -> ai-instances run copilot-personal (/login to log in, /user to see the account)
+  WARN  GH_TOKEN is set in this shell
+        GitHub Copilot CLI uses it instead of the login of each instance, so they can all end up on one account.
+        -> Unset it, here or in your shell profile, if you want each instance to use its own login.
+  ok    Plain 'claude' in this shell uses your original ~/.claude
+  ok    Plain 'copilot' in this shell uses your original ~/.copilot
 
 No problems, 1 warning(s).
 ```
 
 | Check | Result when it's off |
 |---|---|
-| `claude` is on `PATH` | **FAIL**: no instance can start |
-| The launcher folder is on `PATH` | WARN: `claude-<name>` won't be found |
-| Each launcher uses its instance's config folder | WARN: e.g. after `CLAUDE_INSTANCES_DIR` changed. Fix with `create <name> --force` |
-| Each instance's config folder exists | WARN: it would start with a fresh login |
-| No two instances (or `main`) share an account | WARN: usually a login mistake |
-| This shell's `CLAUDE_CONFIG_DIR` | INFO: plain `claude` uses an instance here (after `env`) |
+| Each AI is on `PATH` | **FAIL** if it has instances, or if there is no AI at all. INFO otherwise |
+| `copilot` is only VS Code's helper | INFO: it offers to install the real one |
+| The launcher folder is on `PATH` | WARN: your instances' commands won't be found |
+| Each launcher uses its instance's config folder | WARN: e.g. after `AI_INSTANCES_DIR` changed. Fix with `create <name> --force` |
+| Each instance's config folder exists | WARN: its login and settings are gone |
+| No two instances of an AI (or its original) share an account | WARN: usually a login mistake. Can't be checked for Codex |
+| Each Copilot instance has a login of its own | INFO: it may start with another one |
+| No variable overrides the logins | WARN, only for AIs with instances. Values are never printed |
+| This shell's config variables | INFO: a plain command uses an instance here (after `env`) |
 | Config folders kept by `rm` | INFO: restore with `create`, or delete with `prune` |
 
-It exits with `1` only when something stops instances from working (a **FAIL**). `--json` prints `{"ok": true, "checks": [{"status", "title", "detail", "fix"}]}`. Paste its output when you [open an issue](https://github.com/ribeirohugo/claude-instances/issues).
+It exits with `1` only when something stops instances from working (a **FAIL**). `--json` prints `{"ok": true, "checks": [{"status", "title", "detail", "fix"}]}`. Paste its output when you [open an issue](https://github.com/ribeirohugo/ai-instances/issues).
 
 ### `completion`
 
 Prints a script that completes commands, flags and **instance names** with <kbd>Tab</kbd>. Names are looked up when you press <kbd>Tab</kbd>, so new and renamed instances complete straight away.
 
 ```sh
-echo 'eval "$(claude-instances completion bash)"' >> ~/.bashrc     # bash
-echo 'eval "$(claude-instances completion zsh)"' >> ~/.zshrc       # zsh
-claude-instances completion fish > ~/.config/fish/completions/claude-instances.fish   # fish
+echo 'eval "$(ai-instances completion bash)"' >> ~/.bashrc     # bash
+echo 'eval "$(ai-instances completion zsh)"' >> ~/.zshrc       # zsh
+ai-instances completion fish > ~/.config/fish/completions/ai-instances.fish   # fish
 ```
 
 ```powershell
-Add-Content $PROFILE 'claude-instances completion powershell | Out-String | Invoke-Expression'
+Add-Content $PROFILE 'ai-instances completion powershell | Out-String | Invoke-Expression'
 ```
 
-Open a new terminal afterwards. `run <name> <Tab>` then falls back to file completion, for the arguments that go to `claude`.
+Open a new terminal afterwards. `run <name> <Tab>` then falls back to file completion, for the arguments that go to the AI.
 
 ### `self`
 
 | Command | Description |
 |---|---|
-| `self status [--json]` | Show the installed `claude-instances`: where it is, its version, and whether it is older than this binary |
-| `self install [--force] [--json]` | Install or update this binary as `claude-instances` in `~/.local/bin`. Refuses to downgrade unless you pass `--force` |
+| `self status [--json]` | Show the installed `ai-instances`: where it is, its version, and whether it is older than this binary |
+| `self install [--force] [--json]` | Install or update this binary as `ai-instances` in `~/.local/bin`. Refuses to downgrade unless you pass `--force` |
 | `self uninstall` | Remove the command. Instances and their launchers keep working |
 
-`self install` never touches your instances. It also removes the wrappers left by the earlier PowerShell installer, so they can't hide the new binary.
+`self install` never touches your instances.
 
 ### `version`
 
 ```sh
-claude-instances version          # claude-instances 0.1.0
-claude-instances version --json   # {"arch": "amd64", "os": "windows", "version": "0.1.0"}
+ai-instances version          # ai-instances 0.1.0
+ai-instances version --json   # {"arch": "amd64", "os": "windows", "version": "0.1.0"}
 ```
 
 ---
@@ -253,60 +265,64 @@ claude-instances version --json   # {"arch": "amd64", "os": "windows", "version"
 | `mv` | `rename` |
 | `cp` | `clone` |
 
-The old command name `claude-instance` (singular) still works too.
+`ai-instance` (singular) works too.
 
 ## Names
 
-- Lowercase letters, digits and dashes, starting with a letter or digit: `work`, `personal`, `client-a`.
-- `main` is reserved for your original Claude Code. `instance`, `instances` and `code` are reserved too, because `claude-instance`, `claude-instances` and `claude-code` would clash with existing commands.
+- The AI (`claude`, `copilot` or `codex`), a dash, and a label of lowercase letters, digits and dashes: `claude-work`, `copilot-client-a`.
+- The labels `instance`, `instances` and `code` are reserved, because `claude-instances` and `claude-code` would clash with existing commands.
 - Anything else (uppercase, spaces, dots, slashes) is refused, so a name can never escape its folder.
 
-## The `main` instance
+## Originals
 
-Your original Claude Code, plain `claude` with its config in `~/.claude`, appears as `main`:
+Your plain `claude`, `copilot` and `codex` appear under their own names:
 
 | Works | Refused |
 |---|---|
-| `ls`, `inspect main`, `run main`, `env main`, `clone main <new>` | `rm main`, `rename main`, `create main` |
+| `ls`, `inspect copilot`, `run copilot`, `env copilot`, `clone copilot <new>` | `rm copilot`, `rename copilot`, `create copilot` |
 
-claude-instances never writes to `~/.claude`.
+ai-instances never writes to their folders.
 
 ## Environment variables
 
 | Variable | Default | Used for |
 |---|---|---|
-| `CLAUDE_INSTANCES_DIR` | `~/.claude-instances` | Where instance config folders live |
-| `CLAUDE_INSTANCE_BIN` | `~/.local/bin` | Where launchers and `claude-instances` are installed. Set it for the installer too |
-| `CLAUDE_INSTANCES_SHELL` | this system's shell | Default `--shell` for `env` |
-| `CLAUDE_INSTANCES_VERSION` | `latest` | The release the install scripts download |
+| `AI_INSTANCES_DIR` | `~/.ai-instances` | Where instance config folders live |
+| `AI_INSTANCE_BIN` | `~/.local/bin` | Where launchers and `ai-instances` are installed. Set it for the installer too |
+| `AI_INSTANCES_SHELL` | this system's shell | Default `--shell` for `env` |
+| `AI_INSTANCES_VERSION` | `latest` | The release the install scripts download |
 
-Set **by launchers**, for Claude Code and your own scripts:
+Set **by launchers**, for the AI and your own scripts:
 
 | Variable | Value |
 |---|---|
-| `CLAUDE_CONFIG_DIR` | The instance's config folder |
-| `CLAUDE_INSTANCE` | The instance name, e.g. `work` |
+| `CLAUDE_CONFIG_DIR`, `COPILOT_HOME` or `CODEX_HOME` | The instance's config folder. Only the AI's own variable is set |
+| `AI_INSTANCE` | The instance name, e.g. `copilot-work` |
 
 ## JSON output
 
 `ls --json`, `inspect --json`, `self status --json`, `self install --json` and `version --json` print stable JSON for scripts. The desktop app reads the same output.
 
 <details>
-<summary><b><code>inspect work --json</code></b></summary>
+<summary><b><code>inspect claude-work --json</code></b></summary>
 
 ```json
 {
-  "name": "work",
+  "name": "claude-work",
+  "tool": "claude",
   "command": "claude-work",
   "main": false,
-  "config": "/home/me/.claude-instances/work",
+  "config": "/home/me/.ai-instances/claude-work",
   "launchers": ["/home/me/.local/bin/claude-work"],
+  "loggedIn": true,
   "account": "me@acme.dev",
   "org": "Acme Inc.",
   "lastUsed": "2026-12-11T14:52:00.000Z",
   "sizeBytes": 31000460
 }
 ```
+
+`main` is `true` for originals. `account` is an email or a GitHub user name, and `org` an organization or a GitHub host other than github.com. Both are `null` when unknown, which can happen with `loggedIn` `true` (Codex).
 
 `ls --json` prints an array of the same objects, without `sizeBytes` unless you pass `-s`. A removed instance (`ls -a`) has `"command": null` and no launchers. `lastUsed` is RFC 3339, or `null` if the instance was never started.
 
@@ -318,7 +334,7 @@ Set **by launchers**, for Claude Code and your own scripts:
 ```json
 {
   "version": "0.2.0",
-  "installed": { "path": "/home/me/.local/bin/claude-instances", "version": "0.1.0", "kind": "binary" },
+  "installed": { "path": "/home/me/.local/bin/ai-instances", "version": "0.1.0" },
   "self": false,
   "outdated": true,
   "binDir": "/home/me/.local/bin",
@@ -326,6 +342,6 @@ Set **by launchers**, for Claude Code and your own scripts:
 }
 ```
 
-`installed` is `null` when the command isn't installed. `outdated` is `true` when the installed one is older, or is one of the earlier scripts.
+`installed` is `null` when the command isn't installed. `outdated` is `true` when the installed one is older.
 
 </details>

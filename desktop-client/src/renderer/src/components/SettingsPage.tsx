@@ -20,6 +20,7 @@ import {
   Typography
 } from '@mui/material'
 import { useState, type ReactNode } from 'react'
+import { TOOLS } from '../../../shared/tools'
 import type { TerminalSetting, ThemeSetting } from '../../../shared/types'
 import { api, isWindows, REPO_URL } from '../api'
 import { useStore } from '../store'
@@ -99,7 +100,7 @@ export function SettingsPage(): ReactNode {
           </ToggleButtonGroup>
         </Card>
 
-        <Card title="Opening instances" description="Where “Open in terminal” starts Claude Code.">
+        <Card title="Opening instances" description="Where “Open in terminal” starts an instance.">
           <Stack spacing={2}>
             {isWindows && (
               <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
@@ -154,7 +155,7 @@ export function SettingsPage(): ReactNode {
           title="Command line tool"
           description={
             <>
-              Every change this app makes goes through <Mono>claude-instances</Mono>, so the app and your terminal always agree.
+              Every change this app makes goes through <Mono>ai-instances</Mono>, so the app and your terminal always agree.
             </>
           }
         >
@@ -187,20 +188,20 @@ export function SettingsPage(): ReactNode {
             >
               {system.cli.installAction === 'update' ? (
                 <>
-                  Your installed <Mono>claude-instances</Mono>
+                  Your installed <Mono>ai-instances</Mono>
                   {system.cli.installed?.version ? ` (${system.cli.installed.version})` : ''} is older than the copy bundled with the app, so the
                   app uses the bundled one. Update it to use the same version in your terminal.
                 </>
               ) : (
                 <>
-                  Using the copy bundled with the app. Install the <Mono>claude-instances</Mono> command to also use it in your terminal.
+                  Using the copy bundled with the app. Install the <Mono>ai-instances</Mono> command to also use it in your terminal.
                 </>
               )}
             </Alert>
           )}
           {system && !system.cli.binDirOnPath && (
             <Alert severity="warning" sx={{ mb: 1.5 }}>
-              <Mono>{system.binDir}</Mono> is not on your PATH, so terminals will not find <Mono>claude-instances</Mono> or the instance commands.
+              <Mono>{system.binDir}</Mono> is not on your PATH, so terminals will not find <Mono>ai-instances</Mono> or the instance commands.
             </Alert>
           )}
           <Row
@@ -218,7 +219,9 @@ export function SettingsPage(): ReactNode {
           />
           <Row label="Program" value={<Mono sx={{ fontSize: 12.5 }}>{system?.cli.path ?? '—'}</Mono>} />
           <Row label="Launchers folder" value={<Mono sx={{ fontSize: 12.5 }}>{system?.binDir ?? '—'}</Mono>} />
-          <Row label="Claude Code" value={system ? (system.claude.found ? `version ${system.claude.version}` : 'Not found on PATH') : '…'} />
+          {TOOLS.map((t) => (
+            <Row key={t.id} label={t.label} value={system ? (system.tools[t.id] ? `version ${system.tools[t.id]}` : 'Not installed') : '…'} />
+          ))}
 
           <Typography variant="body2" sx={{ mt: 2, mb: 1 }}>
             Custom path <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>(leave empty to detect automatically)</Typography>
@@ -229,7 +232,7 @@ export function SettingsPage(): ReactNode {
               fullWidth
               value={cliPath}
               onChange={(e) => setCliPath(e.target.value)}
-              placeholder={isWindows ? '%USERPROFILE%\\.local\\bin\\claude-instances.exe' : '~/.local/bin/claude-instances'}
+              placeholder={isWindows ? '%USERPROFILE%\\.local\\bin\\ai-instances.exe' : '~/.local/bin/ai-instances'}
               slotProps={{ htmlInput: { style: { fontFamily: 'inherit' } } }}
             />
             <Button
@@ -265,7 +268,7 @@ export function SettingsPage(): ReactNode {
           title="Privacy"
           description={
             <>
-              The app has no telemetry. Its only network request is the plan usage check, which sends each instance's OAuth token to{' '}
+              The app has no telemetry. Its only network request is the plan usage check, which sends the OAuth token of each Claude Code instance to{' '}
               <Mono>api.anthropic.com</Mono>, the same server Claude Code uses, and nowhere else.
             </>
           }
@@ -277,14 +280,14 @@ export function SettingsPage(): ReactNode {
         </Card>
 
         <Card title="About">
-          <Row label="Claude Instances" value={system ? `version ${system.appVersion}` : '…'} />
+          <Row label="AI Instances" value={system ? `version ${system.appVersion}` : '…'} />
           <Row label="Electron" value={system?.electronVersion ?? '…'} />
           <Row label="Settings stored in" value="the app's user data folder" />
           <Button sx={{ mt: 1 }} onClick={() => void api.openExternal(REPO_URL)}>
             Project on GitHub
           </Button>
           <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled', mt: 1 }}>
-            Not affiliated with Anthropic. Claude and Claude Code are products of Anthropic.
+            Not affiliated with Anthropic, GitHub or OpenAI. Claude Code, GitHub Copilot and Codex are their products.
           </Typography>
         </Card>
       </Stack>

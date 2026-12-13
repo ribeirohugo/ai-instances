@@ -1,9 +1,13 @@
 // Login status and plan usage of an instance. Neither check sends a prompt to
 // a model, so neither uses tokens.
 //
-// Login: `claude auth status --json` with CLAUDE_CONFIG_DIR pointing at the
-// instance. Claude Code answers from its own files; no network call.
+// Login, without a network call:
+//   Claude Code  `claude auth status --json` with the instance's config
+//   Copilot      the active user in its config folder, read by the CLI
+//                (Copilot has no command that prints it)
+//   Codex        `codex login status` with the instance's config
 //
+// Usage is for Claude Code only.
 // Usage: the endpoint Claude Code's /usage reads (GET /api/oauth/usage), with
 // the instance's OAuth access token. It is not a documented API, so any
 // failure is reported as "usage unavailable", never as an error of the app.
@@ -16,51 +20,60 @@ import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { net } from 'electron'
 import type { LoginState, LoginStatus, PlanUsage, UsageLimit } from '../shared/types'
+import { toolFor } from '../shared/names'
+import type { Cli } from './cli'
+import { CODEX_STATUS, parseCodexStatus } from './codexStatus'
 import { keepLastUsed } from './lastUsed'
-import { configDir, instanceEnv, isMac, isWindows, stateFile } from './paths'
+import { configDir, instanceEnv, isMac, isWindows, usedFiles } from './paths'
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 /** Server checks closer together than this return the last answer. */
 const USAGE_MIN_INTERVAL_MS = 15_000
 
-// ---- running claude ------------------------------------------------------------
+// ---- running an AI -------------------------------------------------------------
 
-interface ClaudeResult {
-  /** null when claude could not be started at all. */
+interface AiResult {
+  /** null when the AI could not be started at all. */
   code: number | null
   stdout: string
+  stderr: string
 }
 
-/** On Windows, `claude` may only be reachable through cmd (e.g. an npm .cmd shim). */
-let useCmd = false
-
-function spawnClaude(viaCmd: boolean, args: string[], env: NodeJS.ProcessEnv): Promise<ClaudeResult> {
-  const [program, argv] = viaCmd ? ['cmd.exe', ['/d', '/c', 'claude', ...args]] : ['claude', args]
+function spawnAi(viaCmd: boolean, command: string, args: string[], env: NodeJS.ProcessEnv): Promise<AiResult> {
+  const [program, argv] = viaCmd ? ['cmd.exe', ['/d', '/c', command, ...args]] : [command, args]
   return new Promise((resolve) => {
     let out = ''
+    let err = ''
     let done = false
     const finish = (code: number | null): void => {
       if (done) return
       done = true
       clearTimeout(timer)
-      resolve({ code, stdout: out })
+      resolve({ code, stdout: out, stderr: err })
     }
-    const child = spawn(program, argv, { env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true })
+    const child = spawn(program, argv, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
     const timer = setTimeout(() => child.kill(), 20_000)
     child.stdout.setEncoding('utf8')
     child.stdout.on('data', (c: string) => (out += c))
+    child.stderr.setEncoding('utf8')
+    child.stderr.on('data', (c: string) => (err += c))
     child.on('error', () => finish(null))
     child.on('close', (code) => finish(code ?? -1))
   })
 }
 
-async function runClaude(args: string[], env: NodeJS.ProcessEnv): Promise<ClaudeResult> {
-  if (!useCmd) {
-    const r = await spawnClaude(false, args, env)
+/** AIs that, on Windows, are only reachable through cmd (e.g. an npm .cmd shim). */
+const useCmd = new Set<string>()
+
+/** Runs an AI. `isAnswer` tells its output from cmd's "not recognized". */
+async function runAi(command: string, args: string[], env: NodeJS.ProcessEnv, isAnswer: (r: AiResult) => boolean): Promise<AiResult> {
+  if (!useCmd.has(command)) {
+    const r = await spawnAi(false, command, args, env)
     if (r.code !== null || !isWindows) return r
   }
-  const r = await spawnClaude(true, args, env)
-  if (r.code !== null && /^\s*\{/.test(r.stdout)) useCmd = true
+  const r = await spawnAi(true, command, args, env)
+  if (!isAnswer(r)) return { ...r, code: null }
+  useCmd.add(command)
   return r
 }
 
@@ -74,7 +87,7 @@ function loginStatus(state: LoginState, fields: Partial<LoginStatus> = {}): Logi
   return {
     state,
     method: null,
-    email: null,
+    user: null,
     org: null,
     plan: null,
     expiresAt: null,
@@ -84,14 +97,33 @@ function loginStatus(state: LoginState, fields: Partial<LoginStatus> = {}): Logi
   }
 }
 
-/** Login state of one instance, from `claude auth status`. */
-export async function checkLogin(name: string): Promise<LoginStatus> {
+function exists(path: string): Promise<boolean> {
+  return stat(path).then(
+    () => true,
+    () => false
+  )
+}
+
+/** Login state of one instance. */
+export function checkLogin(cli: Cli, name: string): Promise<LoginStatus> {
+  switch (toolFor(name).id) {
+    case 'claude':
+      return checkClaude(name)
+    case 'copilot':
+      return checkCopilot(cli, name)
+    case 'codex':
+      return checkCodex(name)
+  }
+}
+
+async function checkClaude(name: string): Promise<LoginStatus> {
   // Never started: it cannot be logged in, and running claude here would
   // create the file and make the instance look used.
-  if (!(await stat(stateFile(name)).catch(() => null))) return loginStatus('logged-out')
+  if (!(await exists(usedFiles(name)[0]))) return loginStatus('logged-out')
 
-  const r = await keepLastUsed(name, () => runClaude(['auth', 'status', '--json'], instanceEnv(name)))
-
+  const r = await keepLastUsed(name, () =>
+    runAi('claude', ['auth', 'status', '--json'], instanceEnv(name), (a) => /^\s*\{/.test(a.stdout))
+  )
   if (r.code === null) return loginStatus('unknown', { error: 'Claude Code (claude) was not found on PATH' })
   let j: Record<string, unknown>
   try {
@@ -105,11 +137,28 @@ export async function checkLogin(name: string): Promise<LoginStatus> {
   const state: LoginState = expired ? 'expired' : j.loggedIn === true ? 'logged-in' : 'logged-out'
   return loginStatus(state, {
     method: str(j.authMethod) === 'none' ? null : str(j.authMethod),
-    email: str(j.email),
+    user: str(j.email),
     org: str(j.orgName),
     plan: str(j.subscriptionType) ?? str(j.planTier),
     expiresAt
   })
+}
+
+async function checkCopilot(cli: Cli, name: string): Promise<LoginStatus> {
+  const i = await cli.inspect(name)
+  if (!i) return loginStatus('unknown', { error: 'ai-instances could not read this instance' })
+  return i.loggedIn ? loginStatus('logged-in', { method: 'GitHub', user: i.account, org: i.org }) : loginStatus('logged-out')
+}
+
+async function checkCodex(name: string): Promise<LoginStatus> {
+  // Without a config folder it was never started, and Codex would create one.
+  if (!(await exists(configDir(name)))) return loginStatus('logged-out')
+  const r = await keepLastUsed(name, () =>
+    runAi('codex', ['login', 'status'], instanceEnv(name), (a) => CODEX_STATUS.test(a.stdout + a.stderr))
+  )
+  if (r.code === null) return loginStatus('unknown', { error: 'OpenAI Codex CLI (codex) was not found on PATH' })
+  const { state, ...fields } = parseCodexStatus(r.code, r.stdout + r.stderr)
+  return loginStatus(state, fields)
 }
 
 // ---- usage -----------------------------------------------------------------------
@@ -189,7 +238,7 @@ async function request(token: string): Promise<{ status: number; body: unknown }
       Authorization: `Bearer ${token}`,
       'anthropic-beta': 'oauth-2025-04-20',
       Accept: 'application/json',
-      'User-Agent': 'claude-instances-desktop'
+      'User-Agent': 'ai-instances-desktop'
     },
     signal: AbortSignal.timeout(15_000)
   })
@@ -198,6 +247,8 @@ async function request(token: string): Promise<{ status: number; body: unknown }
 }
 
 async function fetchUsage(name: string): Promise<PlanUsage> {
+  const tool = toolFor(name)
+  if (!tool.usage) return usageResult({ error: tool.usageHelp })
   if (isMac) {
     return usageResult({ error: 'Not available on macOS yet: Claude Code keeps the login in the Keychain there.' })
   }

@@ -1,25 +1,29 @@
-// Runs a Claude Code action for an instance (see src/shared/actions.ts):
+// Runs an action of an instance's AI (see src/shared/actions.ts):
 // interactive ones in a terminal window, the others in the background with
 // the instance's config, recorded in the terminal panel.
 
 import { actionCommand, getAction } from '../shared/actions'
-import { commandFor } from '../shared/names'
+import { toolFor } from '../shared/names'
 import type { CliRun } from '../shared/types'
 import type { Cli } from './cli'
 import { keepLastUsed } from './lastUsed'
-import { claudePath, instanceEnv } from './paths'
+import { instanceEnv, toolPath } from './paths'
 
-/** `mcp list` checks every server and `doctor` calls Anthropic: allow them time. */
+/** `mcp list` checks every server and `doctor` goes online: allow them time. */
 const ACTION_TIMEOUT_MS = 2 * 60 * 1000
 
 /**
- * How to start claude with these arguments, given where it was found: an npm
+ * How to start an AI with these arguments, given where it was found: an npm
  * .cmd shim on Windows has to go through cmd.exe. The arguments are fixed
  * words from the action list, so cmd.exe sees nothing to interpret.
  */
-export function claudeInvocation(path: string | null, args: readonly string[]): { program: string; args: string[] } | null {
+export function invocation(
+  command: string,
+  path: string | null,
+  args: readonly string[]
+): { program: string; args: string[] } | null {
   if (!path) return null
-  if (/\.(cmd|bat)$/i.test(path)) return { program: 'cmd.exe', args: ['/d', '/c', 'claude', ...args] }
+  if (/\.(cmd|bat)$/i.test(path)) return { program: 'cmd.exe', args: ['/d', '/c', command, ...args] }
   return { program: path, args: [...args] }
 }
 
@@ -29,9 +33,9 @@ export async function runAction(
   id: unknown,
   openInTerminal: (name: string, args: string) => Promise<void>
 ): Promise<CliRun> {
-  const action = getAction(id)
+  const action = getAction(name, id)
   if (!action) throw new Error(`Unknown action: ${String(id)}`)
-  const display = actionCommand(commandFor(name), action)
+  const display = actionCommand(name, action)
 
   if (action.terminal) {
     try {
@@ -42,7 +46,8 @@ export async function runAction(
     }
   }
 
-  const how = claudeInvocation(claudePath(), action.args)
-  if (!how) return cli.note([], '', 'Claude Code (claude) was not found on PATH\n', 127, display)
+  const tool = toolFor(name)
+  const how = invocation(tool.id, toolPath(tool), action.args)
+  if (!how) return cli.note([], '', `${tool.label} (${tool.id}) was not found on PATH\n`, 127, display)
   return keepLastUsed(name, () => cli.external(display, how.program, how.args, instanceEnv(name), ACTION_TIMEOUT_MS))
 }

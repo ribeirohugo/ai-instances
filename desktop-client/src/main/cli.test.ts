@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CliRun } from '../shared/types'
-import { MAIN_NAME, NAME_PATTERN, RESERVED_NAMES } from '../shared/names'
+import { NAME_PATTERN, RESERVED_LABELS } from '../shared/names'
+import { TOOLS } from '../shared/tools'
 import { chooseCli, errorMessage, parseSelfStatus, splitArgs, type SelfStatus } from './cli'
 
-// The Go source of the name rules, in the repository's core folder.
-const nameGo = join(__dirname, '..', '..', '..', 'core', 'internal', 'domain', 'name.go')
+// The Go source of the name rules and the AIs, in the repository's core folder.
+const domain = join(__dirname, '..', '..', '..', 'core', 'internal', 'domain')
 
 function run(partial: Partial<CliRun>): CliRun {
   return {
@@ -39,14 +40,14 @@ describe('splitArgs', () => {
 
 describe('errorMessage', () => {
   it('returns the first stderr line without the tool prefix', () => {
-    expect(errorMessage(run({ stderr: "claude-instances: no instance named 'x'\nmore" }))).toBe(
+    expect(errorMessage(run({ stderr: "ai-instances: no instance named 'x'\nmore" }))).toBe(
       "no instance named 'x'"
     )
   })
 
   it('falls back to stdout, then to the exit code', () => {
     expect(errorMessage(run({ stdout: 'something broke' }))).toBe('something broke')
-    expect(errorMessage(run({ exitCode: 3 }))).toBe('claude-instances exited with code 3')
+    expect(errorMessage(run({ exitCode: 3 }))).toBe('ai-instances exited with code 3')
   })
 })
 
@@ -55,7 +56,7 @@ describe('parseSelfStatus', () => {
     const s = parseSelfStatus(
       JSON.stringify({
         version: '0.2.0',
-        installed: { path: '/b/claude-instances', version: '0.1.0', kind: 'binary' },
+        installed: { path: '/b/ai-instances', version: '0.1.0' },
         self: false,
         outdated: true,
         binDir: '/b',
@@ -64,7 +65,7 @@ describe('parseSelfStatus', () => {
     )
     expect(s).toEqual({
       version: '0.2.0',
-      installed: { path: '/b/claude-instances', version: '0.1.0', kind: 'binary' },
+      installed: { path: '/b/ai-instances', version: '0.1.0' },
       self: false,
       outdated: true,
       binDir: '/b',
@@ -74,7 +75,7 @@ describe('parseSelfStatus', () => {
 
   it('returns null for anything else', () => {
     expect(parseSelfStatus('')).toBeNull()
-    expect(parseSelfStatus('claude-instances 0.1.0')).toBeNull()
+    expect(parseSelfStatus('ai-instances 0.1.0')).toBeNull()
     expect(parseSelfStatus('{"name":"work"}')).toBeNull()
   })
 })
@@ -92,7 +93,7 @@ describe('chooseCli', () => {
     binDirOnPath: true,
     ...patch
   })
-  const installed = { path: join(dir, 'installed'), version: '0.2.0', kind: 'binary' as const }
+  const installed = { path: join(dir, 'installed'), version: '0.2.0' }
 
   it('uses the bundled copy and offers to install when nothing is installed', () => {
     const c = chooseCli({ customPath: '', bundled, status: status({}), installed: null })
@@ -131,18 +132,24 @@ describe('chooseCli', () => {
   })
 })
 
-// src/shared/names.ts says it is kept in step with the CLI: check it.
-describe('name rules match the CLI', () => {
-  const go = readFileSync(nameGo, 'utf8')
+// src/shared says it is kept in step with the CLI: check it.
+describe('shared rules match the CLI', () => {
+  const nameGo = readFileSync(join(domain, 'name.go'), 'utf8')
+  const toolGo = readFileSync(join(domain, 'tool.go'), 'utf8')
 
-  it('uses the same name pattern', () => {
-    expect(go).toContain('`' + NAME_PATTERN.source + '`')
+  it('use the same name pattern and reserved labels', () => {
+    expect(nameGo).toContain('`' + NAME_PATTERN.source + '`')
+    const block = /var reserved = map\[string\]bool\{([^}]*)\}/.exec(nameGo)?.[1] ?? ''
+    expect([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([...RESERVED_LABELS].sort())
   })
 
-  it('reserves the same names', () => {
-    const block = /var reserved = map\[string\]bool\{([^}]*)\}/.exec(go)?.[1] ?? ''
-    const goNames = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1])
-    expect(go).toContain(`const MainName = "${MAIN_NAME}"`)
-    expect([...goNames, MAIN_NAME].sort()).toEqual([...RESERVED_NAMES].sort())
+  it('know the same AIs', () => {
+    const list = toolGo.slice(toolGo.indexOf('var Tools = '), toolGo.indexOf('// ToolByID'))
+    const field = (name: string): string[] => [...list.matchAll(new RegExp(`\\b${name}:\\s+"([^"]*)"`, 'g'))].map((m) => m[1])
+    expect(field('ID')).toEqual(TOOLS.map((t) => t.id))
+    expect(field('Label')).toEqual(TOOLS.map((t) => t.label))
+    expect(field('ConfigEnv')).toEqual(TOOLS.map((t) => t.configEnv))
+    expect(field('MainDir')).toEqual(TOOLS.map((t) => t.mainDir))
+    expect(field('LoginNote')).toEqual(TOOLS.map((t) => t.loginNote).filter(Boolean))
   })
 })

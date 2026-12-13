@@ -1,6 +1,10 @@
 package cli
 
-import "github.com/spf13/cobra"
+import (
+	"github.com/spf13/cobra"
+
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
+)
 
 // ---- shell completion -------------------------------------------------------------
 // Completions are worked out when <Tab> is pressed (cobra calls the program
@@ -8,7 +12,7 @@ import "github.com/spf13/cobra"
 
 // nameSet says which names a completion offers.
 type nameSet struct {
-	main    bool // 'main', the original Claude Code
+	main    bool // the originals: claude, copilot, codex
 	removed bool // config folders kept by rm
 }
 
@@ -17,7 +21,9 @@ type nameSet struct {
 func (a *App) names(set nameSet, args []string) []cobra.Completion {
 	var out []cobra.Completion
 	if set.main {
-		out = append(out, "main\tyour original claude (~/.claude)")
+		for _, t := range domain.Tools {
+			out = append(out, t.ID+"\tyour original "+t.Label+" (~/"+t.MainDir+")")
+		}
 	}
 	names, _ := a.Instances.Names(set.removed)
 	for _, n := range names {
@@ -44,12 +50,24 @@ func (a *App) completeNames(set nameSet, maxArgs int) cobra.CompletionFunc {
 }
 
 // completeRun completes the instance name of 'run', then leaves the rest,
-// which belongs to claude, to the shell's own completion (files).
+// which belongs to the AI, to the shell's own completion (files).
 func (a *App) completeRun(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
 	if len(args) == 0 {
 		return a.names(nameSet{main: true}, nil), cobra.ShellCompDirectiveNoFileComp
 	}
 	return nil, cobra.ShellCompDirectiveDefault
+}
+
+// completePrefixes starts the name of a new instance: claude-, copilot-...
+func completePrefixes(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+	if len(args) > 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	var out []cobra.Completion
+	for _, t := range domain.Tools {
+		out = append(out, t.ID+"-\t"+t.Label)
+	}
+	return out, cobra.ShellCompDirectiveNoFileComp | cobra.ShellCompDirectiveNoSpace
 }
 
 func noCompletion(*cobra.Command, []string, string) ([]cobra.Completion, cobra.ShellCompDirective) {
@@ -66,10 +84,10 @@ func completeFixed(values ...string) cobra.CompletionFunc {
 const completionHelp = `Print a script that completes commands and instance names with <Tab>.
 Instance names are looked up when you press <Tab>, so they are always current.
 
-  bash:        echo 'eval "$(claude-instances completion bash)"' >> ~/.bashrc
-  zsh:         echo 'eval "$(claude-instances completion zsh)"' >> ~/.zshrc
-  fish:        claude-instances completion fish > ~/.config/fish/completions/claude-instances.fish
-  PowerShell:  Add-Content $PROFILE 'claude-instances completion powershell | Out-String | Invoke-Expression'
+  bash:        echo 'eval "$(ai-instances completion bash)"' >> ~/.bashrc
+  zsh:         echo 'eval "$(ai-instances completion zsh)"' >> ~/.zshrc
+  fish:        ai-instances completion fish > ~/.config/fish/completions/ai-instances.fish
+  PowerShell:  Add-Content $PROFILE 'ai-instances completion powershell | Out-String | Invoke-Expression'
 
 Open a new terminal afterwards.`
 
@@ -84,7 +102,7 @@ func (a *App) wireCompletion(root *cobra.Command) {
 			c.Short = "Print the shell completion script (bash, zsh, fish, powershell)"
 			c.Long = completionHelp
 		case "create":
-			c.ValidArgsFunction = noCompletion
+			c.ValidArgsFunction = completePrefixes
 			_ = c.RegisterFlagCompletionFunc("from", a.completeNames(nameSet{main: true}, -1))
 		case "clone":
 			c.ValidArgsFunction = a.completeNames(nameSet{main: true}, 1)

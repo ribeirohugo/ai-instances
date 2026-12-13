@@ -1,4 +1,4 @@
-# Desktop client (Electron + Vite). OS, editor and Claude Code config files
+# Desktop client (Electron + Vite). OS, editor and AI config files
 # are ignored by the repository's root .gitignore.
 
 # Dependencies
@@ -7,7 +7,7 @@ node_modules/
 # Build output: electron-vite (out/) and electron-builder packages (dist/)
 /out/
 /dist/
-# The claude-instances program built from ../core (npm run build:core)
+# The ai-instances program built from ../core (npm run build:core)
 /core-bin/
 *.tsbuildinfo
 

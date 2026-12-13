@@ -6,16 +6,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
-	"github.com/ribeirohugo/claude-instances/core/internal/platform"
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/platform"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
-// TagFile marks a config folder as made by claude-instances.
-const TagFile = ".claude-instance"
+// TagFile marks a config folder as made by ai-instances.
+const TagFile = ".ai-instance"
 
 // Configs manages the instance config folders in the instances folder.
 type Configs struct {
@@ -67,18 +66,19 @@ func (c Configs) Tagged() ([]domain.Name, error) {
 			out = append(out, name)
 		}
 	}
-	slices.Sort(out)
+	domain.SortNames(out)
 	return out, nil
 }
 
-// Copy copies domain.CopyItems from srcDir into the config folder of name.
+// Copy copies the CopyItems of name's AI from srcDir into the config folder of
+// name.
 func (c Configs) Copy(srcDir string, name domain.Name) ([]string, error) {
 	dst := c.Dir(name)
 	if err := os.MkdirAll(dst, 0o700); err != nil {
 		return nil, err
 	}
 	var copied []string
-	for _, item := range domain.CopyItems {
+	for _, item := range name.Tool().CopyItems {
 		src := filepath.Join(srcDir, item)
 		if _, err := os.Lstat(src); err != nil {
 			continue
@@ -178,17 +178,17 @@ func (c Configs) Size(dir string) int64 {
 }
 
 // ---- name badge -----------------------------------------------------------------
-// Shows the instance name inside Claude Code: in the status line and as a
-// message on the startup screen. Only keys that are not set yet are added,
+// Shows the instance name inside the AI: in the status line and as a message
+// on the startup screen. Claude Code and Copilot use the same two settings. Only keys that are not set yet are added,
 // so a user's own status line is kept. The file is edited as text, not
 // re-encoded, so its formatting and comments stay as they are.
 
 func badgeStatus(name domain.Name) string {
-	return `"statusLine": { "type": "command", "command": "echo claude-` + string(name) + `" }`
+	return `"statusLine": { "type": "command", "command": "echo ` + string(name) + `" }`
 }
 
 func badgeNotice(name domain.Name) string {
-	return `"companyAnnouncements": ["Claude Code instance: ` + string(name) + `"]`
+	return `"companyAnnouncements": ["` + name.Tool().Label + ` instance: ` + string(name) + `"]`
 }
 
 // AddBadge adds the name badge to the instance's settings.json.
@@ -238,8 +238,8 @@ func (c Configs) MoveBadge(from, to domain.Name) error {
 		return err
 	}
 	text := strings.NewReplacer(
-		`"echo claude-`+string(from)+`"`, `"echo claude-`+string(to)+`"`,
-		`"Claude Code instance: `+string(from)+`"`, `"Claude Code instance: `+string(to)+`"`,
+		`"echo `+string(from)+`"`, `"echo `+string(to)+`"`,
+		`"`+from.Tool().Label+` instance: `+string(from)+`"`, `"`+to.Tool().Label+` instance: `+string(to)+`"`,
 	).Replace(string(data))
 	if text == string(data) {
 		return nil

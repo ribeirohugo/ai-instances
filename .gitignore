@@ -5,10 +5,14 @@ desktop.ini
 .vscode/
 .idea/
 
-# Never commit Claude Code config or credentials
+# Never commit the config or credentials of an AI
 .claude/
 .claude-*/
+.copilot/
+.codex/
+.ai-instances/
 .credentials.json
+auth.json
 
 # Local notes and logs
 .logs/

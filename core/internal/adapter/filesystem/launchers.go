@@ -1,7 +1,5 @@
 // Package filesystem implements the use case ports on the local file system:
-// launchers, config folders, the name badge and Claude Code's state file.
-// The files it writes are the same as those of the earlier shell and
-// PowerShell versions of claude-instances, so either can manage them.
+// launchers, config folders, the name badge and the state files of the AIs.
 package filesystem
 
 import (
@@ -13,14 +11,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
-	"github.com/ribeirohugo/claude-instances/core/internal/platform"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/platform"
 )
 
-// Marker is on a line of its own in every launcher claude-instances writes.
-const Marker = "claude-instance-managed"
+// Marker is on a line of its own in every launcher ai-instances writes.
+const Marker = "ai-instance-managed"
 
-// Launchers writes and finds the claude-<name> launchers. Windows gets a
+// Launchers writes and finds the launchers, named after their instance
+// (claude-work, copilot-work). Windows gets a
 // .cmd launcher (PowerShell and cmd) plus an sh one (Git Bash); other
 // systems get the sh one only.
 type Launchers struct {
@@ -28,11 +27,11 @@ type Launchers struct {
 }
 
 func (l Launchers) cmdPath(name domain.Name) string {
-	return filepath.Join(l.Dirs.BinDir, "claude-"+string(name)+".cmd")
+	return filepath.Join(l.Dirs.BinDir, string(name)+".cmd")
 }
 
 func (l Launchers) shPath(name domain.Name) string {
-	return filepath.Join(l.Dirs.BinDir, "claude-"+string(name))
+	return filepath.Join(l.Dirs.BinDir, string(name))
 }
 
 // Paths returns the launcher files of name on this system.
@@ -74,8 +73,8 @@ func (l Launchers) IsManaged(path string) bool {
 	return false
 }
 
-// Write writes the launchers of name. They call 'claude' by name, resolved
-// from PATH at run time, so they keep working when Claude Code updates.
+// Write writes the launchers of name. They call the AI by name, resolved
+// from PATH at run time, so they keep working when it updates.
 func (l Launchers) Write(name domain.Name, configDir string) error {
 	if err := os.MkdirAll(l.Dirs.BinDir, 0o755); err != nil { //nolint:gosec // a bin folder on PATH is readable by all, like ~/.local/bin is.
 		return err
@@ -100,10 +99,10 @@ func CmdLauncher(name domain.Name, configDir, home string) string {
 	lines := []string{
 		"@echo off",
 		"rem " + Marker,
-		fmt.Sprintf("rem Claude Code instance '%s'. Manage with: claude-instances", name),
-		fmt.Sprintf(`set "CLAUDE_CONFIG_DIR=%s"`, ref),
-		fmt.Sprintf(`set "CLAUDE_INSTANCE=%s"`, name),
-		"claude %*",
+		fmt.Sprintf("rem %s instance '%s'. Manage with: ai-instances", name.Tool().Label, name),
+		fmt.Sprintf(`set "%s=%s"`, name.Tool().ConfigEnv, ref),
+		fmt.Sprintf(`set "AI_INSTANCE=%s"`, name),
+		name.Tool().ID + " %*",
 	}
 	return strings.Join(lines, "\r\n") + "\r\n"
 }
@@ -115,20 +114,16 @@ func ShLauncher(name domain.Name, configDir, home string) string {
 	if home != "" && strings.HasPrefix(configDir, home+"/") {
 		ref = "$HOME/" + strings.TrimPrefix(configDir, home+"/")
 	}
-	return fmt.Sprintf("#!/bin/sh\n# %s\n# Claude Code instance '%s'. Manage with: claude-instances\nCLAUDE_INSTANCE=%s CLAUDE_CONFIG_DIR=\"%s\" exec claude \"$@\"\n",
-		Marker, name, name, ref)
+	t := name.Tool()
+	return fmt.Sprintf("#!/bin/sh\n# %s\n# %s instance '%s'. Manage with: ai-instances\nAI_INSTANCE=%s %s=\"%s\" exec %s \"$@\"\n",
+		Marker, t.Label, name, name, t.ConfigEnv, ref, t.ID)
 }
 
-var (
-	shConfigDir  = regexp.MustCompile(`CLAUDE_CONFIG_DIR="([^"]*)"`)
-	cmdConfigDir = regexp.MustCompile(`(?i)set "CLAUDE_CONFIG_DIR=([^"]*)"`)
-	msysDrive    = regexp.MustCompile(`^/([a-zA-Z])(/|$)`)
-)
+var msysDrive = regexp.MustCompile(`^/([a-zA-Z])(/|$)`)
 
-// Misdirected returns the managed launchers of name that point Claude Code at
-// a folder other than configDir, for example after CLAUDE_INSTANCES_DIR
-// changed. A launcher the folder cannot be read from (an older format) is
-// not reported.
+// Misdirected returns the managed launchers of name that point the AI at
+// a folder other than configDir, for example after AI_INSTANCES_DIR
+// changed. A launcher the folder cannot be read from is not reported.
 func (l Launchers) Misdirected(name domain.Name, configDir string) []string {
 	want := l.normalize(configDir)
 	var out []string
@@ -140,7 +135,7 @@ func (l Launchers) Misdirected(name domain.Name, configDir string) []string {
 		if err != nil {
 			continue
 		}
-		got, ok := l.launcherTarget(string(data), strings.HasSuffix(p, ".cmd"))
+		got, ok := l.launcherTarget(name.Tool().ConfigEnv, string(data), strings.HasSuffix(p, ".cmd"))
 		if ok && l.normalize(got) != want {
 			out = append(out, p)
 		}
@@ -148,11 +143,11 @@ func (l Launchers) Misdirected(name domain.Name, configDir string) []string {
 	return out
 }
 
-// launcherTarget reads the config folder a launcher sets, with $HOME or
-// %USERPROFILE% expanded.
-func (l Launchers) launcherTarget(text string, cmd bool) (string, bool) {
+// launcherTarget reads the config folder a launcher sets in configEnv, with
+// $HOME or %USERPROFILE% expanded.
+func (l Launchers) launcherTarget(configEnv, text string, cmd bool) (string, bool) {
 	if cmd {
-		m := cmdConfigDir.FindStringSubmatch(text)
+		m := regexp.MustCompile(`(?i)set "` + configEnv + `=([^"]*)"`).FindStringSubmatch(text)
 		if m == nil {
 			return "", false
 		}
@@ -162,7 +157,7 @@ func (l Launchers) launcherTarget(text string, cmd bool) (string, bool) {
 		}
 		return m[1], true
 	}
-	m := shConfigDir.FindStringSubmatch(text)
+	m := regexp.MustCompile(configEnv + `="([^"]*)"`).FindStringSubmatch(text)
 	if m == nil {
 		return "", false
 	}
@@ -200,7 +195,8 @@ func (l Launchers) Remove(name domain.Name) error {
 	return nil
 }
 
-// List returns the names with a managed launcher in the bin folder, sorted.
+// List returns the names with a managed launcher in the bin folder, sorted by
+// AI and then by name.
 func (l Launchers) List() ([]domain.Name, error) {
 	entries, err := os.ReadDir(l.Dirs.BinDir)
 	if os.IsNotExist(err) {
@@ -211,10 +207,10 @@ func (l Launchers) List() ([]domain.Name, error) {
 	}
 	var names []domain.Name
 	for _, e := range entries {
-		n, ok := strings.CutPrefix(e.Name(), "claude-")
-		if !ok || e.IsDir() {
+		if e.IsDir() {
 			continue
 		}
+		n := e.Name()
 		if l.Dirs.Windows() {
 			n = strings.TrimSuffix(n, ".cmd")
 		}
@@ -226,7 +222,7 @@ func (l Launchers) List() ([]domain.Name, error) {
 			names = append(names, name)
 		}
 	}
-	slices.Sort(names)
+	domain.SortNames(names)
 	return names, nil
 }
 

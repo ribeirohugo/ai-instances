@@ -1,8 +1,8 @@
 # 🖥️ Desktop app
 
-**Claude Instances** is a desktop app for managing your Claude Code instances visually. It is a GUI for the `claude-instances` command: every change goes through the CLI, so the app and your terminal always agree.
+**AI Instances** is a desktop app for managing your Claude Code, GitHub Copilot CLI and Codex instances visually. It is a GUI for the `ai-instances` command: every change goes through the CLI, so the app and your terminal always agree.
 
-Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, macOS and Linux (tested on Windows 11 and Ubuntu 24.04).
+Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, macOS and Linux (tested on Windows 11).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/instances-dark.png">
@@ -10,24 +10,24 @@ Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, 
   <img alt="The instances list" src="assets/screenshots/instances-light.png">
 </picture>
 
-**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Claude Code actions](#claude-code-actions) · [Terminal panel](#terminal-panel) · [Login and plan usage](#login-and-plan-usage) · [Running status](#running-status) · [Privacy](#privacy) · [Platform notes](#platform-notes)
+**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Login and plan usage](#login-and-plan-usage) · [Running status](#running-status) · [Privacy](#privacy) · [Platform notes](#platform-notes)
 
 ---
 
 ## Get the app
 
-**Download** it from [Releases](https://github.com/ribeirohugo/claude-instances/releases):
+**Download** it from [Releases](https://github.com/ribeirohugo/ai-instances/releases):
 
 | Platform | File |
 |---|---|
-| Windows | `Claude Instances Setup <version>.exe` (installer) or `Claude Instances <version>.exe` (portable) |
-| Linux | `Claude Instances-<version>.AppImage` |
+| Windows | `AI Instances Setup <version>.exe` (installer) or `AI Instances <version>.exe` (portable) |
+| Linux | `AI Instances-<version>.AppImage` |
 | macOS | Not yet: build from source (below) |
 
 The builds aren't code-signed yet, so Windows SmartScreen asks you to confirm the first time (**More info → Run anyway**). Each file has a signed build provenance attestation, so you can check it was built by this repository's release workflow:
 
 ```sh
-gh attestation verify "Claude Instances Setup <version>.exe" --repo ribeirohugo/claude-instances
+gh attestation verify "AI Instances Setup <version>.exe" --repo ribeirohugo/ai-instances
 ```
 
 ### Build from source
@@ -51,20 +51,20 @@ Build each platform's package on that platform. Builds are unsigned.
 
 ### The bundled CLI
 
-The app ships with its own copy of `claude-instances`, so it works before you install the command. At start it picks the CLI to use:
+The app ships with its own copy of `ai-instances`, so it works before you install the command. At start it picks the CLI to use:
 
 1. the path set in **Settings**, if there is one;
-2. the installed `claude-instances`, if it is the same version or newer;
-3. otherwise its own copy, and it offers to **install** the command (if it's missing) or **update** it (if it's older, including the earlier shell/PowerShell scripts). An up-to-date installed command is left alone.
+2. the installed `ai-instances`, if it is the same version or newer;
+3. otherwise its own copy, and it offers to **install** the command (if it's missing) or **update** it (if it's older). An up-to-date installed command is left alone.
 
 ## Instances list
 
-The home page shows every instance, with your main `claude` first:
+The home page shows every instance, AI by AI, with your originals:
 
-- **Status:** running or idle, with the number of Claude Code processes.
-- **Account:** email, plan and organization.
-- **Login state:** logged in, not logged in, expired, or rejected by the server.
-- **Plan usage:** the session and weekly limits `/usage` shows, with reset times.
+- **AI** it is for. Filter by one with the buttons above the table.
+- **Status:** running or idle, with the number of processes.
+- **Account** and **login state**: email, plan and organization for Claude Code, the GitHub user for Copilot, and the kind of login for Codex.
+- **Plan usage**, for Claude Code only: the session and weekly limits `/usage` shows, with reset times.
 - **Last used** and **size on disk**.
 
 Search with <kbd>Ctrl</kbd>+<kbd>K</kbd>, sort by any column, show only running instances, or select several rows to delete them together. The **Removed** page lists config folders kept by `rm`, with **Restore** and **Prune**.
@@ -73,63 +73,59 @@ Search with <kbd>Ctrl</kbd>+<kbd>K</kbd>, sort by any column, show only running 
   <img src="assets/screenshots/create-dark.png" alt="Create instance dialog" width="80%">
 </p>
 
-The **Create** dialog has the same options as the CLI: an empty config, a copy of your main `~/.claude` setup, or a copy of another instance, plus the name badge. Like every dialog, it shows the **equivalent command**, so the app also teaches you the CLI.
+In the **Create** dialog, pick the AI first. It has the same options as the CLI: an empty config, a copy of your original's setup, or a copy of another instance, plus the name badge. Like every dialog, it shows the **equivalent command**, so the app also teaches you the CLI.
 
 ## Instance page
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/instance-dark.png">
-  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/instance-light.png">
-  <img alt="Instance page" src="assets/screenshots/instance-light.png">
-</picture>
 
 | Tab | What's in it |
 |---|---|
 | **Overview** | Command, config folder, launchers, account, login, plan, organization, last use, size, plan usage, and ready-to-copy commands to run it |
-| **Actions** | [Claude Code actions](#claude-code-actions) run with this instance's config |
-| **settings.json** | Editor with JSON validation |
-| **CLAUDE.md** | The instance's global memory |
-| **Keybindings** | `keybindings.json` editor |
+| **Actions** | [Actions](#actions) of its AI, run with this instance's config |
+| **Config files** | Editors for `settings.json` (checked as JSON), `CLAUDE.md` and `keybindings.json` (Claude Code); `settings.json`, `copilot-instructions.md` and `mcp-config.json` (Copilot); `config.toml` and `AGENTS.md` (Codex) |
 | **Shell** | The `env` lines for PowerShell, cmd and bash |
 | **Inspect** | The raw `inspect --json` output |
 
-**Open in terminal** starts the instance in Windows Terminal (or a Command Prompt window), Terminal.app on macOS, or your terminal on Linux. **Open with options…** lets you pick the project folder, `-c` (continue) and extra `claude` arguments.
+**Open in terminal** starts the instance in Windows Terminal (or a Command Prompt window), Terminal.app on macOS, or your terminal on Linux. **Open with options…** lets you pick the project folder, continue the last conversation, and add arguments.
 
-Your main Claude Code can be opened, cloned and have its files edited, but it is never renamed or deleted. The app writes to `~/.claude` only when you save a file in its editor for `main`.
+A Copilot instance without a login of its own shows a warning: it may start with another instance's login until you log in.
 
-## Claude Code actions
+Your originals can be opened, cloned and have their files edited, but they are never renamed or deleted. The app writes to their folders only when you save a file in an editor.
+
+## Actions
 
 <p align="center">
   <img src="assets/screenshots/actions-dark.png" alt="Actions tab" width="80%">
 </p>
 
-Common Claude Code commands, each run with the instance's own config:
+Common commands of each AI, run with the instance's own config:
 
-| Group | Actions |
+| AI | Actions |
 |---|---|
-| Account | Log in · Log out · Show login details · Create a long-lived token |
-| Health | Run `doctor` |
-| Configuration | List MCP servers · List plugins · Show auto mode config · Reset auto mode |
+| Claude Code | Log in · Log out · Show login details · Create a long-lived token · Run `doctor` · List MCP servers · List plugins · Show or reset auto mode config |
+| GitHub Copilot CLI | Log in · List MCP servers · List plugins · List skills. To log out, type `/logout` in a session: Copilot has no command for it |
+| OpenAI Codex CLI | Log in · Log out · Show login details · Run `doctor` · List MCP servers · List plugins |
 
-Log out and reset ask first. Log in and long-lived token open a terminal window, because they need you. The others show their output in the terminal panel.
+Log out and reset ask first. Log in opens a terminal window, because it needs you. The others show their output in the terminal panel.
 
-The UI sends only an action's id. The arguments come from a fixed list in `src/shared/actions.ts`, so the app cannot be made to run any other `claude` command.
+The UI sends only an action's id. The arguments come from a fixed list in `src/shared/actions.ts`, so the app cannot be made to run anything else.
 
 ## Terminal panel
 
-Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `claude-instances` command the app runs, with its output, and you can type your own: `ls -a`, `inspect work`, `run work -c`…
+Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `ai-instances` command the app runs, with its output, and you can type your own: `ls -a`, `inspect claude-work`, `run copilot-work`…
 
 ## Login and plan usage
 
 | Check | How | Network |
 |---|---|---|
-| Login | `claude auth status --json` with the instance's `CLAUDE_CONFIG_DIR` | None, it reads local files |
-| Plan usage | The endpoint Claude Code's `/usage` reads, with the instance's OAuth token | `api.anthropic.com` only. Can be turned off |
+| Login, Claude Code | `claude auth status --json` with the instance's config | None |
+| Login, Copilot | The active user in the instance's `config.json`. This is the user Copilot will use, not a check that the login still works | None |
+| Login, Codex | `codex login status` with the instance's config | None |
+| Plan usage, Claude Code | The endpoint Claude Code's `/usage` reads, with the instance's OAuth token | `api.anthropic.com` only. Can be turned off |
 
 Neither check sends a prompt, so **neither uses tokens**. To keep the app fully offline, turn off **Settings → Privacy → Check plan usage**. The app then never reads a token, and shows a dash instead of usage.
 
 - **When the login is checked:** when the list loads or refreshes (including when the window regains focus), every minute for running instances, and right after a session ends, since that is where `/login` and `/logout` happen.
-- **When usage is fetched:** for logged-in instances when it is missing or older than 5 minutes, after a session ends, and on **Recheck**. At most once every 15 seconds per instance.
+- **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes, after a session ends, and on **Recheck**. At most once every 15 seconds per instance.
 - **"Rejected by the server":** a `401` from the usage endpoint means the login was revoked (for example after signing out of all devices on claude.ai), which the local check can't see.
 - **"Access token expired":** the app never renews tokens itself. Claude Code rotates them, and renewing from outside could log out a running session. An instance unused for about 8 hours shows this until it runs again.
 - An instance that was never started is reported as not logged in **without running anything**, because running `claude` would create its state file and make it look used. The checks also preserve the instance's "last used" time.
@@ -141,15 +137,15 @@ Neither check sends a prompt, so **neither uses tokens**. To keep the app fully 
 
 | OS | How it's detected |
 |---|---|
-| Linux, macOS | The `CLAUDE_INSTANCE` variable launchers set, read from each process's environment |
-| Windows | The process that started `claude`: `claude-<name>.cmd`, the Git Bash launcher, or `claude-instances run <name>` |
+| Linux, macOS | The variables launchers set, read from each process's environment |
+| Windows | The process that started the AI: its launcher, or `ai-instances run <name>` |
 
-A Claude Code process that belongs to no instance counts as `main`. An instance started some other way (for example plain `claude` after `claude-instances env`) shows as idle. On Windows the app keeps one PowerShell process open for this, and lists processes every 8 seconds while the window is visible.
+A process that belongs to no instance counts as that AI's original, except those started by a launcher another tool made. Editors may run an AI in the background, which counts too. An instance started some other way (for example plain `claude` after `ai-instances env`) shows as idle. On Windows the app keeps one PowerShell process open for this, and lists processes every 8 seconds while the window is visible.
 
 ## Privacy
 
 - **No telemetry**, no analytics, no update checks.
-- The plan usage check is the only network request. It reads the OAuth token from the instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
+- The plan usage check is the only network request. It reads the OAuth token from a Claude Code instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
 - **Settings → Privacy → Check plan usage** turns it off. The setting is enforced in the app's main process, so with it off no token is read and nothing is sent.
 - App preferences are stored in Electron's user data folder.
 
@@ -167,7 +163,7 @@ A Claude Code process that belongs to no instance counts as `main`. An instance 
 <details>
 <summary><b>🍎 macOS</b></summary>
 
-- macOS keeps the login in the Keychain, so the app shows the login state but **not** the plan usage.
+- Claude Code keeps its login in the Keychain there, so the app shows the login state but **not** the plan usage.
 - macOS builds have not been tested yet. Reports are welcome.
 
 </details>

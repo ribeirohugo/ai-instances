@@ -6,15 +6,15 @@ import (
 	"time"
 )
 
-// Instance is one Claude Code instance: the main one, a managed one with a
+// Instance is one instance of an AI: its original, a managed one with a
 // command, or the config folder a removed one left behind.
 type Instance struct {
 	Name Name
-	// Main is true for the original Claude Code.
+	// Main is true for the AI's original.
 	Main bool
 	// Removed is true when only the config folder is left (no command).
 	Removed bool
-	// ConfigDir is the folder Claude Code reads (CLAUDE_CONFIG_DIR).
+	// ConfigDir is the folder the AI reads.
 	ConfigDir string
 	// Launchers are the files that start the instance.
 	Launchers []string
@@ -30,28 +30,32 @@ func (i Instance) Command() string {
 	if i.Removed {
 		return ""
 	}
-	return i.Name.Command()
+	return string(i.Name)
 }
 
-// Account is the login Claude Code keeps in its state file.
+// Account is the login of an instance, as far as its config folder shows it
+// without opening a file that only holds credentials.
 type Account struct {
-	Email string
-	Org   string
+	// LoggedIn is true when the folder has a login.
+	LoggedIn bool
+	// User is an email (Claude Code) or a GitHub user name (Copilot). It can
+	// be empty with LoggedIn true: Codex keeps it in its credentials file.
+	User string
+	// Org is the organization, or the GitHub host when it is not github.com.
+	Org string
 }
-
-// CopyItems are copied by create --copy-config / --from and clone. Logins,
-// history and sessions are never copied.
-var CopyItems = []string{"CLAUDE.md", "settings.json", "keybindings.json", "skills", "agents", "commands"}
 
 var (
 	// ErrNotFound means there is no instance with that name.
 	ErrNotFound = errors.New("not found")
 	// ErrExists means the instance, or a file in its place, already exists.
 	ErrExists = errors.New("already exists")
-	// ErrMainProtected means the action would change the main Claude Code.
-	ErrMainProtected = errors.New("main is protected")
-	// ErrClaudeMissing means 'claude' is not on PATH.
-	ErrClaudeMissing = errors.New("claude is not on PATH. Install Claude Code first.") //nolint:staticcheck // shown to users as a sentence.
+	// ErrMainProtected means the action would change an original.
+	ErrMainProtected = errors.New("the original is protected")
+	// ErrOtherTool means the action would mix two AIs.
+	ErrOtherTool = errors.New("not the same AI")
+	// ErrToolMissing means the AI's command is not on PATH.
+	ErrToolMissing = errors.New("the AI is not on PATH")
 	// ErrAborted means the user did not confirm.
 	ErrAborted = errors.New("aborted, nothing deleted")
 )

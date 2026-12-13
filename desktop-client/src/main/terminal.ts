@@ -1,6 +1,6 @@
 // Opens an instance in a new terminal window, the way "Open in terminal" does
 // in Docker Desktop. The terminal runs the instance's own launcher, so it is
-// exactly what typing `claude-<name>` would do.
+// exactly what typing its name would do.
 
 import { spawn, type SpawnOptions } from 'node:child_process'
 import { existsSync, lstatSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
@@ -15,7 +15,7 @@ export interface TerminalRequest {
   title: string
   launcher: string
   cwd: string
-  /** Extra arguments for claude, exactly as the user typed them. */
+  /** Extra arguments for the AI, exactly as the user typed them. */
   args: string
   preference: TerminalSetting
 }
@@ -66,10 +66,10 @@ function isDir(p: string): boolean {
  * Writes a small batch file that opens the instance, for Windows Terminal.
  * wt.exe splits its command line and joins the parts again with its own
  * quoting, which breaks nested cmd quoting; a single quoted file path
- * survives it. The file deletes itself once Claude Code exits.
+ * survives it. The file deletes itself once the AI exits.
  */
 function writeWrapper(r: TerminalRequest): string {
-  const dir = join(tmpdir(), 'claude-instances-desktop')
+  const dir = join(tmpdir(), 'ai-instances-desktop')
   mkdirSync(dir, { recursive: true })
   // Clear wrappers left behind by terminals that were closed early.
   for (const f of readdirSync(dir)) {
@@ -81,7 +81,7 @@ function writeWrapper(r: TerminalRequest): string {
     }
   }
   const esc = (s: string): string => s.replace(/%/g, '%%')
-  const file = join(dir, `open-claude-${r.name}-${Date.now()}.cmd`)
+  const file = join(dir, `open-${r.name}-${Date.now()}.cmd`)
   const lines = [
     '@echo off',
     'chcp 65001 >nul',

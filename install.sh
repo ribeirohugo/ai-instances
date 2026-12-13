@@ -1,16 +1,16 @@
 #!/bin/sh
-# Installs the claude-instances command (the Go build) on Linux / macOS.
+# Installs the ai-instances command (the Go build) on Linux / macOS.
 #
-#   curl -fsSL https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.sh | sh
 #
 # Downloads the release for this system, checks its checksum and runs
-# 'claude-instances self install', which puts it in ~/.local/bin unless the
+# 'ai-instances self install', which puts it in ~/.local/bin unless the
 # same or a newer version is installed already. Safe to run again to update.
-# Set CLAUDE_INSTANCES_VERSION=v0.1.0 for a given release (default: latest).
+# Set AI_INSTANCES_VERSION=v0.1.0 for a given release (default: latest).
 set -eu
 
-REPO=ribeirohugo/claude-instances
-VERSION="${CLAUDE_INSTANCES_VERSION:-latest}"
+REPO=ribeirohugo/ai-instances
+VERSION="${AI_INSTANCES_VERSION:-latest}"
 
 case "$(uname -s)" in
     Linux) os=linux ;;
@@ -32,7 +32,7 @@ if [ "$VERSION" = latest ]; then
 else
     base="https://github.com/$REPO/releases/download/$VERSION"
 fi
-archive="claude-instances_${os}_${arch}.tar.gz"
+archive="ai-instances_${os}_${arch}.tar.gz"
 
 download() { # download <url> <file>
     if command -v curl >/dev/null 2>&1; then
@@ -63,6 +63,6 @@ if [ -z "$want" ] || [ "$want" != "$got" ]; then
     exit 1
 fi
 
-tar -xzf "$tmp/$archive" -C "$tmp" claude-instances
-"$tmp/claude-instances" self install "$@"
-printf '\nNext: claude-instances create work\n'
+tar -xzf "$tmp/$archive" -C "$tmp" ai-instances
+"$tmp/ai-instances" self install "$@"
+printf '\nNext: ai-instances create claude-work\n'

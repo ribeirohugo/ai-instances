@@ -24,17 +24,17 @@ import {
   Typography
 } from '@mui/material'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ACTION_GROUPS, ACTIONS, actionAvailable, actionCommand, getAction } from '../../../shared/actions'
-import { commandFor } from '../../../shared/names'
+import { ACTION_GROUPS, actionAvailable, actionCommand, actionsFor, getAction } from '../../../shared/actions'
+import { toolFor } from '../../../shared/names'
 import type { EnvShell, Instance } from '../../../shared/types'
 import { api, isWindows } from '../api'
 import { absoluteTime, formatSize, planLabel, relativeTime } from '../format'
 import { useStore, type InstanceTab } from '../store'
 import { MONO } from '../theme'
-import { cleanError, CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, UsageMeter } from './common'
+import { cleanError, CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, ToolLabel, UsageMeter } from './common'
 import { ConfigEditor } from './ConfigEditor'
 import { InstanceMenu } from './InstanceMenu'
-import { MainChip } from './InstancesPage'
+import { OriginalChip } from './InstancesPage'
 
 function Field({ label, children, copy }: { label: string; children: ReactNode; copy?: string }): ReactNode {
   return (
@@ -66,6 +66,7 @@ const muted = { color: 'text.disabled', fontSize: 'inherit' } as const
 
 function UsageSection({ name }: { name: string }): ReactNode {
   const { login, usage, rechecking, recheck } = useStore()
+  const tool = toolFor(name)
   const status = login[name]
   const u = usage[name]
   const busy = !!rechecking[name]
@@ -76,7 +77,13 @@ function UsageSection({ name }: { name: string }): ReactNode {
     </Stack>
   )
   let body: ReactNode
-  if (!status || (status.state === 'logged-in' && !u)) body = loading
+  if (!tool.usage) {
+    body = (
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {tool.usageHelp}
+      </Typography>
+    )
+  } else if (!status || (status.state === 'logged-in' && !u)) body = loading
   else if (status.state === 'rejected') body = <Alert severity="error">The server rejected this login. Open the instance and log in again.</Alert>
   else if (status.state !== 'logged-in') {
     body = (
@@ -136,12 +143,15 @@ function UsageSection({ name }: { name: string }): ReactNode {
 function Overview({ instance, pids }: { instance: Instance; pids: number[] }): ReactNode {
   const { openDialog, notify, login, runAction } = useStore()
   const n = instance.name
-  const cmd = commandFor(n)
+  const tool = toolFor(n)
   const status = instance.removed ? undefined : login[n]
-  const email = status ? status.email ?? (status.state === 'logged-out' ? null : instance.account) : instance.account
+  const user = status ? (status.user ?? (status.state === 'logged-out' ? null : instance.account)) : instance.account
+  const logout = getAction(n, 'logout')
+  const loggedIn = status ? status.state === 'logged-in' : instance.loggedIn
   return (
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', lg: '3fr 2fr' }, gap: 2, alignItems: 'start' }}>
       <Section title="Details">
+        <Field label="AI">{tool.label}</Field>
         <Field label="Command" copy={instance.command ?? undefined}>
           {instance.command ? <Mono>{instance.command}</Mono> : <em>removed</em>}
         </Field>
@@ -156,13 +166,22 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
           </Field>
         ))}
         <Field label="Account">
-          {email ?? <Typography component="span" sx={{ ...muted, fontStyle: 'italic' }}>Not logged in. Start it to log in.</Typography>}
+          {user ?? (
+            <Typography component="span" sx={{ ...muted, fontStyle: 'italic' }}>
+              {loggedIn ? `${tool.label} does not say which` : 'Not logged in. Start it to log in.'}
+            </Typography>
+          )}
         </Field>
         {!instance.removed && (
           <Field label="Login">
             {status ? (
               <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <LoginLabel status={status} />
+                {status.method && (
+                  <Typography component="span" sx={{ color: 'text.secondary', fontSize: 'inherit' }}>
+                    · {status.method}
+                  </Typography>
+                )}
                 {status.state === 'logged-in' && status.expiresAt && (
                   <Typography component="span" sx={{ color: 'text.secondary', fontSize: 'inherit' }}>
                     · valid until {new Date(status.expiresAt).toLocaleDateString()}
@@ -174,7 +193,7 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
                     {status.state === 'logged-out' ? 'Log in' : 'Log in again'}
                   </Button>
                 )}
-                {status.state !== 'logged-out' && actionAvailable(getAction('logout')!, status.state) && (
+                {logout && status.state !== 'logged-out' && actionAvailable(logout, status.state) && (
                   <Button size="small" color="error" onClick={() => void runAction(n, 'logout')}>
                     Log out
                   </Button>
@@ -185,7 +204,7 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
             )}
           </Field>
         )}
-        {!instance.removed && (
+        {!instance.removed && tool.usage && (
           <Field label="Plan">{planLabel(status?.plan ?? null) ?? <Typography component="span" sx={muted}>—</Typography>}</Field>
         )}
         <Field label="Organization">{(status?.org ?? instance.org) || <Typography component="span" sx={muted}>—</Typography>}</Field>
@@ -205,6 +224,18 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
       </Section>
 
       <Stack spacing={2}>
+        {!instance.removed && !instance.main && tool.loginNote && status?.state === 'logged-out' && (
+          <Alert
+            severity="warning"
+            action={
+              <Button color="inherit" size="small" onClick={() => void runAction(n, 'login')}>
+                Log in
+              </Button>
+            }
+          >
+            {tool.loginNote}
+          </Alert>
+        )}
         {!instance.removed && <UsageSection name={n} />}
         {!instance.removed && (
           <Section
@@ -216,26 +247,25 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
             }
           >
             <Stack spacing={1.25}>
-              <CommandBox label="Start a session" command={cmd} />
-              <CommandBox label="Continue the last conversation" command={`${cmd} -c`} />
-              <CommandBox label="Through the CLI" command={`claude-instances run ${n}`} />
+              <CommandBox label="Start a session" command={n} />
+              <CommandBox label="Continue the last conversation" command={`${n} ${tool.continueArgs}`} />
+              <CommandBox label="Through the CLI" command={`ai-instances run ${n}`} />
             </Stack>
           </Section>
         )}
         {instance.main ? (
-          <Section title="Your main Claude Code">
+          <Section title={`Your original ${tool.label}`}>
             <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.7 }}>
-              The plain <Mono>claude</Mono> command with its config in <Mono>~/.claude</Mono>, as it was before claude-instances. It is listed here so
-              you can see its login, usage and settings next to your instances. claude-instances never renames or removes it, and only changes its
-              files when you save them in the editor tabs.
+              The plain <Mono>{tool.id}</Mono> command with its config in <Mono>~/{tool.mainDir}</Mono>, as it was before ai-instances. It is listed
+              here so you can see its login and settings next to your instances. ai-instances never renames or removes it, and only changes its files
+              when you save them in the editor tabs.
             </Typography>
           </Section>
         ) : (
           <Section title="What is separate">
             <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.7 }}>
-              This instance has its own login, <Mono>settings.json</Mono>, global <Mono>CLAUDE.md</Mono>, skills, agents, commands, MCP servers,
-              plugins, history and memory. The Claude Code program and your project files (including <Mono>&lt;project&gt;/.claude/</Mono>) are shared
-              with every instance.
+              This instance has its own config folder, so its own login, settings, instructions, skills, MCP servers, plugins and history. The{' '}
+              {tool.label} program and your project files are shared with every instance.
             </Typography>
           </Section>
         )}
@@ -247,17 +277,17 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
 function ActionsTab({ instance }: { instance: Instance }): ReactNode {
   const { login, actionsBusy, runAction } = useStore()
   const n = instance.name
-  const cmd = commandFor(n)
   const state = login[n]?.state
+  const actions = actionsFor(n)
   return (
     <Stack spacing={2}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        Claude Code commands run with this instance's own config, the same as typing them after <Mono>{cmd}</Mono>. Their output appears in the terminal
+        {toolFor(n).label} commands run with this instance's own config, the same as typing them after <Mono>{n}</Mono>. Their output appears in the terminal
         panel. Commands that need you, like logging in, open a terminal window.
       </Typography>
-      {ACTION_GROUPS.map((group) => (
+      {ACTION_GROUPS.filter((g) => actions.some((a) => a.group === g)).map((group) => (
         <Section key={group} title={group}>
-          {ACTIONS.filter((a) => a.group === group).map((a) => {
+          {actions.filter((a) => a.group === group).map((a) => {
             const busy = !!actionsBusy[`${n}:${a.id}`]
             const available = actionAvailable(a, state)
             return (
@@ -274,7 +304,7 @@ function ActionsTab({ instance }: { instance: Instance }): ReactNode {
                   <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                     {a.description}
                   </Typography>
-                  <Mono sx={{ fontSize: 11.5, color: 'text.disabled', display: 'block', mt: 0.25 }}>{actionCommand(cmd, a)}</Mono>
+                  <Mono sx={{ fontSize: 11.5, color: 'text.disabled', display: 'block', mt: 0.25 }}>{actionCommand(n, a)}</Mono>
                 </Box>
                 <Tooltip title={available ? '' : 'This instance is not logged in'}>
                   <span>
@@ -316,7 +346,8 @@ const SHELLS: { shell: EnvShell; label: string; prompt: string }[] = isWindows
     ]
   : [{ shell: 'sh', label: 'bash / zsh', prompt: '$' }]
 
-function ShellTab({ name }: { name: string }): ReactNode {
+function ShellTab({ name, original }: { name: string; original: boolean }): ReactNode {
+  const tool = toolFor(name)
   const [lines, setLines] = useState<Record<string, string>>({})
   useEffect(() => {
     let alive = true
@@ -329,23 +360,23 @@ function ShellTab({ name }: { name: string }): ReactNode {
   }, [name])
 
   const usage: Record<EnvShell, string> = {
-    powershell: `claude-instances env ${name} | iex`,
-    cmd: `claude-instances env ${name} --shell cmd`,
-    sh: `eval "$(claude-instances env ${name})"`
+    powershell: `ai-instances env ${name} | iex`,
+    cmd: `ai-instances env ${name} --shell cmd`,
+    sh: `eval "$(ai-instances env ${name})"`
   }
 
   return (
     <Stack spacing={2}>
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-        {name === 'main' ? (
+        {original ? (
           <>
-            Point plain <Mono>claude</Mono> back at your main <Mono>~/.claude</Mono> in the current shell, after{' '}
-            <Mono>claude-instances env &lt;name&gt;</Mono> pointed it at an instance.
+            Point plain <Mono>{tool.id}</Mono> back at your original <Mono>~/{tool.mainDir}</Mono> in the current shell, after{' '}
+            <Mono>ai-instances env &lt;name&gt;</Mono> pointed it at an instance.
           </>
         ) : (
           <>
-            Point plain <Mono>claude</Mono> at this instance in the current shell (the output of <Mono>claude-instances env {name}</Mono>). Useful for
-            scripts and tools that call <Mono>claude</Mono> by name.
+            Point plain <Mono>{tool.id}</Mono> at this instance in the current shell (the output of <Mono>ai-instances env {name}</Mono>). Useful for
+            scripts and tools that call <Mono>{tool.id}</Mono> by name.
           </>
         )}
       </Typography>
@@ -416,16 +447,15 @@ export function InstancePage({ name }: { name: string }): ReactNode {
 
   const tabs: { value: InstanceTab; label: string }[] = [
     { value: 'overview', label: 'Overview' },
-    ...(instance.removed ? [] : [{ value: 'actions' as const, label: 'Actions' }]),
-    { value: 'settings', label: 'settings.json' },
-    { value: 'memory', label: 'CLAUDE.md' },
-    { value: 'keybindings', label: 'Keybindings' },
-    ...(instance.removed ? [] : [{ value: 'shell' as const, label: 'Shell' }]),
+    ...(instance.removed ? [] : [{ value: 'actions', label: 'Actions' }]),
+    ...toolFor(name).files.map((f) => ({ value: f.file, label: f.file })),
+    ...(instance.removed ? [] : [{ value: 'shell', label: 'Shell' }]),
     { value: 'inspect', label: 'Inspect' }
   ]
   const current = tabs.some((t) => t.value === tab) ? tab : 'overview'
   const status = instance.removed ? undefined : login[name]
-  const headerEmail = status ? (status.email ?? (status.state === 'logged-out' ? null : instance.account)) : instance.account
+  const file = toolFor(name).files.find((f) => f.file === current)
+  const headerUser = status ? (status.user ?? (status.state === 'logged-out' ? null : instance.account)) : instance.account
 
   return (
     <Box sx={{ p: 3, maxWidth: 1400 }}>
@@ -446,12 +476,12 @@ export function InstancePage({ name }: { name: string }): ReactNode {
             <Typography variant="h5" noWrap>
               {name}
             </Typography>
-            {instance.main && <MainChip />}
+            {instance.main && <OriginalChip name={name} />}
             {instance.removed ? <Chip size="small" label="Removed" /> : <StatusLabel pids={pids} />}
           </Stack>
           <Typography variant="body2" sx={{ color: 'text.secondary' }} noWrap>
-            {instance.command ? <Mono>{instance.command}</Mono> : 'Config folder kept by rm'}
-            {headerEmail && <> · {headerEmail}</>}
+            {instance.command ? <ToolLabel name={name} /> : 'Config folder kept by rm'}
+            {headerUser && <> · {headerUser}</>}
           </Typography>
         </Box>
         {instance.removed ? (
@@ -465,7 +495,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
                 <FolderOpenOutlined fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title={instance.main ? 'claude-instances never removes your main Claude Code' : 'Delete'}>
+            <Tooltip title={instance.main ? 'ai-instances never removes your originals' : 'Delete'}>
               <span>
                 <IconButton disabled={instance.main} onClick={() => openDialog({ kind: 'delete', names: [name] })}>
                   <DeleteOutlineRounded fontSize="small" />
@@ -483,7 +513,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
       {instance.removed && (
         <Alert severity="info" sx={{ mb: 2 }}>
           This instance's command was removed, but its config folder (login, history, settings) was kept. Restore it to get{' '}
-          <Mono>claude-{name}</Mono> back, or delete the folder with Prune on the Removed page.
+          <Mono>{name}</Mono> back, or delete the folder with Prune on the Removed page.
         </Alert>
       )}
 
@@ -495,10 +525,8 @@ export function InstancePage({ name }: { name: string }): ReactNode {
 
       {current === 'overview' && <Overview instance={instance} pids={pids} />}
       {current === 'actions' && <ActionsTab instance={instance} />}
-      {current === 'settings' && <ConfigEditor name={name} file="settings.json" running={pids.length > 0} />}
-      {current === 'memory' && <ConfigEditor name={name} file="CLAUDE.md" running={pids.length > 0} />}
-      {current === 'keybindings' && <ConfigEditor name={name} file="keybindings.json" running={pids.length > 0} />}
-      {current === 'shell' && <ShellTab name={name} />}
+      {file && <ConfigEditor key={file.file} name={name} info={file} running={pids.length > 0} />}
+      {current === 'shell' && <ShellTab name={name} original={instance.main} />}
       {current === 'inspect' && <InspectTab instance={instance} pids={pids} />}
     </Box>
   )

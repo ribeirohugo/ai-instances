@@ -3,22 +3,11 @@ import ErrorOutlineRounded from '@mui/icons-material/ErrorOutlineRounded'
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded'
 import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from '@mui/material'
 import { useCallback, useEffect, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
-import type { ConfigFile } from '../../../shared/types'
+import type { ConfigFileInfo } from '../../../shared/tools'
 import { api } from '../api'
 import { useStore } from '../store'
 import { MONO } from '../theme'
-import { cleanError, Mono } from './common'
-
-const HINTS: Record<ConfigFile, ReactNode> = {
-  'settings.json': (
-    <>
-      Permissions, hooks, environment variables, model and status line for this instance only. The name badge added by{' '}
-      <Mono>create</Mono> lives here as <Mono>statusLine</Mono> and <Mono>companyAnnouncements</Mono>.
-    </>
-  ),
-  'CLAUDE.md': <>Instructions Claude Code reads in every project when it runs as this instance (its global memory).</>,
-  'keybindings.json': <>Custom keyboard shortcuts for this instance.</>
-}
+import { cleanError } from './common'
 
 function jsonProblem(text: string): string | null {
   if (!text.trim()) return null
@@ -30,13 +19,14 @@ function jsonProblem(text: string): string | null {
   }
 }
 
-export function ConfigEditor({ name, file, running }: { name: string; file: ConfigFile; running: boolean }): ReactNode {
+export function ConfigEditor({ name, info, running }: { name: string; info: ConfigFileInfo; running: boolean }): ReactNode {
+  const file = info.file
   const { notify } = useStore()
   const [loaded, setLoaded] = useState<{ path: string; exists: boolean; text: string } | null>(null)
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const isJson = file.endsWith('.json')
+  const isJson = info.kind === 'json'
 
   // State is only set once the file has been read, never synchronously.
   const load = useCallback(
@@ -89,7 +79,7 @@ export function ConfigEditor({ name, file, running }: { name: string; file: Conf
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {HINTS[file]}
+            {info.hint}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.disabled', fontFamily: MONO }} noWrap component="div">
             {loaded.path}
@@ -110,7 +100,7 @@ export function ConfigEditor({ name, file, running }: { name: string; file: Conf
           component="textarea"
           value={text}
           spellCheck={false}
-          placeholder={isJson ? '{\n}' : '# Instructions for Claude Code'}
+          placeholder={info.placeholder}
           onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value)}
           onKeyDown={(e: KeyboardEvent<HTMLTextAreaElement>) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {

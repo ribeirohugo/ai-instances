@@ -1,20 +1,12 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { commandFor, isInstanceOrMain, isValidName, MAIN_NAME } from '../shared/names'
-import {
-  CONFIG_FILES,
-  type AppSettings,
-  type ConfigFile,
-  type CreateOptions,
-  type EnvShell,
-  type LoginStatus,
-  type StartOptions,
-  type SystemInfo
-} from '../shared/types'
+import { dirname, join } from 'node:path'
+import { isOriginal, isTarget, isValidName, toolFor } from '../shared/names'
+import { TOOLS, type ToolId } from '../shared/tools'
+import type { AppSettings, CreateOptions, EnvShell, LoginStatus, StartOptions, SystemInfo } from '../shared/types'
 import { checkLogin, checkUsage, usageOff } from './account'
 import { runAction } from './actions'
-import { Cli, claudeVersion, splitArgs } from './cli'
+import { Cli, splitArgs, toolVersion } from './cli'
 import { binDir, configDir, home, isMac, isWindows, launcherPath } from './paths'
 import { getRunning, stopProcessWorker } from './processes'
 import { SettingsStore } from './settings'
@@ -25,7 +17,7 @@ const HEADER_HEIGHT = 48
 let win: BrowserWindow | null = null
 const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'))
 
-// The claude-instances program ships with the app (see electron-builder.yml).
+// The ai-instances program ships with the app (see electron-builder.yml).
 // In development it is the one 'npm run build:core' puts in core-bin/.
 const bundledDir = app.isPackaged ? join(process.resourcesPath, 'core') : join(app.getAppPath(), 'core-bin')
 
@@ -43,7 +35,8 @@ let systemInfo: Promise<SystemInfo> | null = null
 async function loadSystemInfo(): Promise<SystemInfo> {
   const info = await cli.info(true)
   const loc = info.location
-  return Promise.all([loc ? cli.version() : Promise.resolve(null), claudeVersion()]).then(([version, claude]) => ({
+  const versions = Promise.all(TOOLS.map(async (t) => [t.id, await toolVersion(t)] as const))
+  return Promise.all([loc ? cli.version() : Promise.resolve(null), versions]).then(([version, tools]) => ({
     platform: process.platform,
     appVersion: app.getVersion(),
     electronVersion: process.versions.electron,
@@ -60,32 +53,37 @@ async function loadSystemInfo(): Promise<SystemInfo> {
       error: loc
         ? version
           ? null
-          : 'claude-instances was found but did not run'
+          : 'ai-instances was found but did not run'
         : settings.get().cliPath
           ? `File not found: ${settings.get().cliPath}`
-          : 'claude-instances is not installed'
+          : 'ai-instances is not installed'
     },
-    claude: { found: claude !== null, version: claude },
+    tools: Object.fromEntries(tools) as Record<ToolId, string | null>,
     hasWindowsTerminal: hasWindowsTerminal()
   }))
 }
 
 /** A managed instance: the only kind the app may create, rename or remove. */
 function assertName(name: unknown): string {
-  if (name === MAIN_NAME) throw new Error(`'${MAIN_NAME}' is your main Claude Code; claude-instances does not change or remove it`)
+  if (typeof name === 'string' && isOriginal(name)) {
+    throw new Error(`'${name}' is your original ${toolFor(name).label}; ai-instances does not change or remove it`)
+  }
   if (typeof name !== 'string' || !isValidName(name)) throw new Error(`Invalid instance name: ${String(name)}`)
   return name
 }
 
-/** A managed instance or main: for starting, checking and reading it. */
+/** A managed instance or an original: for starting, checking and reading it. */
 function assertTarget(name: unknown): string {
-  if (typeof name !== 'string' || !isInstanceOrMain(name)) throw new Error(`Invalid instance name: ${String(name)}`)
+  if (typeof name !== 'string' || !isTarget(name)) throw new Error(`Invalid instance name: ${String(name)}`)
   return name
 }
 
-function assertFile(file: unknown): ConfigFile {
-  if (!CONFIG_FILES.includes(file as ConfigFile)) throw new Error(`Not an editable file: ${String(file)}`)
-  return file as ConfigFile
+/** Path of a file the app may edit: one of those listed for the instance's AI. */
+function configFile(name: unknown, file: unknown): string {
+  const target = assertTarget(name)
+  const known = toolFor(target).files.find((f) => f.file === file)
+  if (!known) throw new Error(`Not an editable file: ${String(file)}`)
+  return join(configDir(target), known.file)
 }
 
 function isDir(p: string): boolean {
@@ -101,7 +99,7 @@ async function startInstance(name: string, options: StartOptions = {}): Promise<
   const cwd = [options.cwd, s.defaultCwd, home].find((d): d is string => !!d && isDir(d)) ?? home
   await openTerminal({
     name,
-    title: commandFor(name),
+    title: name,
     launcher: launcherPath(name),
     cwd,
     args: (options.args ?? '').trim(),
@@ -126,12 +124,12 @@ function registerIpc(): void {
   ipcMain.handle('account:login', async (_e, names: string[]) => {
     const valid = [...new Set((Array.isArray(names) ? names : []).map(assertTarget))]
     const result: Record<string, LoginStatus> = {}
-    // Each check starts claude (a few hundred ms); a few at a time.
+    // Most checks start a program (a few hundred ms); a few at a time.
     let next = 0
     const worker = async (): Promise<void> => {
       while (next < valid.length) {
         const n = valid[next++]
-        result[n] = await checkLogin(n)
+        result[n] = await checkLogin(cli, n)
       }
     }
     await Promise.all(Array.from({ length: Math.min(3, valid.length) }, worker))
@@ -147,7 +145,7 @@ function registerIpc(): void {
 
   ipcMain.handle('instances:create', (_e, o: CreateOptions) => {
     const args = ['create', assertName(o.name)]
-    if (o.source.kind === 'main') args.push('--copy-config')
+    if (o.source.kind === 'original') args.push('--copy-config')
     if (o.source.kind === 'instance') args.push('--from', assertTarget(o.source.name))
     if (!o.badge) args.push('--no-badge')
     return cli.mutate(args)
@@ -181,8 +179,8 @@ function registerIpc(): void {
 
   ipcMain.handle('instances:start', (_e, name: string, options?: StartOptions) => startInstance(assertTarget(name), options))
 
-  // Claude Code commands for one instance (log out, doctor, ...). The id picks
-  // the arguments from a fixed list; nothing else is passed to claude.
+  // Commands of the instance's AI (log out, doctor, ...). The id picks the
+  // arguments from a fixed list; nothing else is passed to the AI.
   ipcMain.handle('instances:action', (_e, name: string, id: unknown) =>
     runAction(cli, assertTarget(name), id, (n, args) => startInstance(n, { args }))
   )
@@ -195,37 +193,37 @@ function registerIpc(): void {
 
   ipcMain.handle('cli:exec', async (_e, line: string) => {
     const args = splitArgs(String(line))
-    if (/^claude-instances?(\.exe|\.cmd)?$/i.test(args[0] ?? '')) args.shift()
+    if (/^ai-instances?(\.exe|\.cmd)?$/i.test(args[0] ?? '')) args.shift()
     if (args.length === 0) args.push('help')
     if (args[0] === 'run' || args[0] === 'start') {
-      // An interactive Claude Code session needs a real terminal.
+      // An interactive session needs a real terminal.
       const name = args[1] ?? ''
       try {
         await startInstance(assertTarget(name), { args: args.slice(2).join(' ') })
-        return cli.note(args, `Opened ${commandFor(name)} in a new terminal window.\n`)
+        return cli.note(args, `Opened ${name} in a new terminal window.\n`)
       } catch (err) {
-        return cli.note(args, '', `claude-instances: ${(err as Error).message}\n`, 1)
+        return cli.note(args, '', `ai-instances: ${(err as Error).message}\n`, 1)
       }
     }
     if ((args[0] === 'rm' || args[0] === 'remove') && args.includes('--purge') && !args.some((a) => a === '-y' || a === '--yes')) {
-      return cli.note(args, '', 'claude-instances: this panel cannot answer prompts; add --yes to confirm deleting the config folder\n', 1)
+      return cli.note(args, '', 'ai-instances: this panel cannot answer prompts; add --yes to confirm deleting the config folder\n', 1)
     }
     if (args[0] === 'prune' && !args.some((a) => a === '-y' || a === '--yes')) {
-      return cli.note(args, '', 'claude-instances: this panel cannot answer prompts; use "prune --yes" (or the Prune button)\n', 1)
+      return cli.note(args, '', 'ai-instances: this panel cannot answer prompts; use "prune --yes" (or the Prune button)\n', 1)
     }
     return cli.mutate(args)
   })
 
-  ipcMain.handle('config:read', (_e, name: string, file: ConfigFile) => {
-    const path = join(configDir(assertTarget(name)), assertFile(file))
+  ipcMain.handle('config:read', (_e, name: string, file: string) => {
+    const path = configFile(name, file)
     const exists = existsSync(path)
     return { path, exists, text: exists ? readFileSync(path, 'utf8') : '' }
   })
 
-  ipcMain.handle('config:write', (_e, name: string, file: ConfigFile, text: string) => {
-    const dir = configDir(assertTarget(name))
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, assertFile(file)), String(text), 'utf8')
+  ipcMain.handle('config:write', (_e, name: string, file: string, text: string) => {
+    const path = configFile(name, file)
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, String(text), 'utf8')
   })
 
   ipcMain.handle('shell:openPath', async (_e, path: string) => {
@@ -233,8 +231,9 @@ function registerIpc(): void {
     if (err) throw new Error(err)
   })
 
-  ipcMain.handle('shell:openConfigFile', async (_e, name: string, file: ConfigFile) => {
-    const path = join(configDir(assertTarget(name)), assertFile(file))
+  ipcMain.handle('shell:openConfigFile', async (_e, name: string, file: string) => {
+    const path = configFile(name, file)
+    mkdirSync(dirname(path), { recursive: true })
     if (!existsSync(path)) writeFileSync(path, file.endsWith('.json') ? '{\n}\n' : '', 'utf8')
     const err = await shell.openPath(path)
     if (err) throw new Error(err)
@@ -252,7 +251,7 @@ function registerIpc(): void {
 
   ipcMain.handle('dialog:pickFile', async () => {
     const filters = isWindows
-      ? [{ name: 'claude-instances script', extensions: ['ps1', 'cmd'] }, { name: 'All files', extensions: ['*'] }]
+      ? [{ name: 'ai-instances program', extensions: ['exe', 'cmd'] }, { name: 'All files', extensions: ['*'] }]
       : []
     const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], defaultPath: binDir, filters })
     return r.canceled ? null : (r.filePaths[0] ?? null)
@@ -289,7 +288,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     show: false,
-    title: 'Claude Instances',
+    title: 'AI Instances',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#14161b' : '#f4f5f8',
     titleBarStyle: 'hidden',
     ...(isMac
@@ -318,23 +317,23 @@ function createWindow(): void {
   })
   win.webContents.on('will-navigate', (e) => e.preventDefault())
 
-  const view = process.env.CLAUDE_INSTANCES_DESKTOP_VIEW ?? ''
+  const view = process.env.AI_INSTANCES_DESKTOP_VIEW ?? ''
   if (!app.isPackaged && process.env.ELECTRON_RENDERER_URL) {
     void win.loadURL(process.env.ELECTRON_RENDERER_URL + (view ? '#' + view : ''))
   } else {
     void win.loadFile(join(__dirname, '../renderer/index.html'), view ? { hash: view } : undefined)
   }
 
-  // Development aid: CLAUDE_INSTANCES_DESKTOP_SCREENSHOT=<file.png> saves a
+  // Development aid: AI_INSTANCES_DESKTOP_SCREENSHOT=<file.png> saves a
   // screenshot of the window once it has loaded, then quits.
-  const shot = process.env.CLAUDE_INSTANCES_DESKTOP_SCREENSHOT
+  const shot = process.env.AI_INSTANCES_DESKTOP_SCREENSHOT
   if (shot) {
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
         const image = await win!.webContents.capturePage()
         writeFileSync(shot, image.toPNG())
         app.quit()
-      }, Number(process.env.CLAUDE_INSTANCES_DESKTOP_SCREENSHOT_DELAY ?? 6000))
+      }, Number(process.env.AI_INSTANCES_DESKTOP_SCREENSHOT_DELAY ?? 6000))
     })
   }
 
@@ -354,7 +353,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
-    if (isWindows) app.setAppUserModelId('io.github.ribeirohugo.claude-instances-desktop')
+    if (isWindows) app.setAppUserModelId('io.github.ribeirohugo.ai-instances-desktop')
     registerIpc()
     createWindow()
     app.on('activate', () => {

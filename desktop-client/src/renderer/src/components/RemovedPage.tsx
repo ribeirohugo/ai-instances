@@ -36,7 +36,7 @@ export function RemovedPage(): ReactNode {
         title="Removed"
         subtitle={
           <>
-            Config folders kept by <Mono>claude-instances rm</Mono>. They still hold the login, history and settings. Restore one to get its
+            Config folders kept by <Mono>ai-instances rm</Mono>. They still hold the login, history and settings. Restore one to get its
             command back, or prune them to free disk space{instances !== null && total > 0 ? ` (${formatSize(total)})` : ''}.
           </>
         }

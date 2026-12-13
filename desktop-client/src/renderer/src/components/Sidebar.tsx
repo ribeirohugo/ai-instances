@@ -4,6 +4,7 @@ import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined'
 import { Box, Chip, List, ListItemButton, ListItemIcon, ListItemText, Stack, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import type { ReactNode } from 'react'
+import { toolFor } from '../../../shared/names'
 import { api, REPO_URL } from '../api'
 import { useStore, type View } from '../store'
 
@@ -73,17 +74,22 @@ export function Sidebar(): ReactNode {
 
       <Box sx={{ m: 1.5, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-          Your original
+          Your originals
         </Typography>
-        <Typography
-          variant="body2"
-          onClick={() => navigate({ page: 'instance', name: 'main' })}
-          sx={{ fontWeight: 600, cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
-        >
-          claude → ~/.claude
-        </Typography>
+        {active
+          .filter((i) => i.main)
+          .map((i) => (
+            <Typography
+              key={i.name}
+              variant="body2"
+              onClick={() => navigate({ page: 'instance', name: i.name })}
+              sx={{ fontWeight: 600, cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
+            >
+              {i.name} → ~/{toolFor(i.name).mainDir}
+            </Typography>
+          ))}
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5, lineHeight: 1.4 }}>
-          Listed as <b>main</b>; never renamed or removed. Each instance has its own login, settings and history.
+          Never renamed or removed. Each instance has its own login, settings and history.
         </Typography>
         <Stack
           direction="row"

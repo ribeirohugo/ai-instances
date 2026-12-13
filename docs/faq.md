@@ -7,156 +7,156 @@
 ## General
 
 <details>
-<summary><b>Why not just an alias like <code>CLAUDE_CONFIG_DIR=~/.claude-work claude</code>?</b></summary>
+<summary><b>Why not just an alias like <code>COPILOT_HOME=~/.copilot-work copilot</code>?</b></summary>
 
-That's the core idea, and claude-instances uses the same variable. If one alias works for you, keep it. claude-instances adds what an alias can't do on its own: real commands that work in every shell (PowerShell, cmd and Git Bash on Windows included) and from scripts, `ls` with the account of each instance, copying your setup without copying your login, the instance name in Claude Code's status line, safe rename/remove/restore, `doctor`, and the desktop app with plan usage. See the [comparison](../README.md#-why-not-just-an-alias).
+That's the core idea, and ai-instances uses the same variables. If one alias works for you, keep it. See the [comparison](../README.md#-why-not-just-an-alias) for what it adds.
+
+</details>
+
+<details>
+<summary><b>Which AIs are supported?</b></summary>
+
+Claude Code, GitHub Copilot CLI and OpenAI Codex CLI: the command line tools. Another one can be added if it keeps its login and settings in one folder that a variable can move. See [Adding another AI](how-it-works.md#adding-another-ai).
+
+</details>
+
+<details>
+<summary><b>Can I use it together with claude-instances?</b></summary>
+
+Yes. They use different folders (`~/.ai-instances` and `~/.claude-instances`) and different markers, and each ignores what the other made. One name can only belong to one of them: if claude-instances has a `claude-work`, `ai-instances create claude-work` refuses to replace it. Pick another name, or remove it there first. Logins don't move over; log in again.
 
 </details>
 
 <details>
 <summary><b>Is it OK to use several accounts like this?</b></summary>
 
-claude-instances is meant for keeping accounts you're entitled to apart, for example a work account from your employer and your own personal one, or one per client. It never pools usage, rotates accounts or switches account for you when you hit a limit, and it won't add that. Each account is still subject to [Anthropic's terms](https://www.anthropic.com/legal), and it's on you to follow them, just as when you log in and out by hand.
+ai-instances is meant for keeping accounts you're entitled to apart, for example a work account from your employer and your own personal one. It never pools usage, rotates accounts or switches account for you when you hit a limit, and it won't add that. Each account is still subject to its provider's terms, and it's on you to follow them.
 
 </details>
 
 <details>
 <summary><b>Does it send any data anywhere?</b></summary>
 
-The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry: its only network request is the plan usage check, which sends an instance's OAuth token to `api.anthropic.com` (the server Claude Code itself uses). You can turn it off in the app's **Settings**, and then the app makes no requests at all. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
+The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry: its only network request is the plan usage check of Claude Code instances, sent to `api.anthropic.com`. You can turn it off in **Settings**. Commands of an AI that you run from the app, such as Codex's `doctor`, may go online themselves. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
 
 </details>
 
 <details>
-<summary><b>Does it work with the VS Code or JetBrains extension?</b></summary>
+<summary><b>Does it work with Copilot in VS Code, or other editor extensions?</b></summary>
 
-The extensions run Claude Code with the environment the editor was started with, so by default they use your main `~/.claude`. To use an instance in an editor, start the editor from a terminal that points at it, for example `eval "$(claude-instances env work)"` then `code .` (PowerShell: `claude-instances env work | iex`, then `code .`). Or run `claude-work` in the editor's integrated terminal.
-
-</details>
-
-<details>
-<summary><b>Does it work with the Claude desktop app or claude.ai?</b></summary>
-
-No. It's for **Claude Code**, the command line tool, which is the one that reads `CLAUDE_CONFIG_DIR`.
+Not with Copilot in VS Code: it signs in through the editor's own GitHub account. Extensions that run one of these command line tools use the environment the editor was started with, so by default your originals. To use an instance, start the editor from a terminal that points at it: `eval "$(ai-instances env claude-work)"`, then `code .` (PowerShell: `ai-instances env claude-work | iex`). Or run `claude-work` in the editor's integrated terminal.
 
 </details>
 
 <details>
-<summary><b>Does this change or patch Claude Code?</b></summary>
+<summary><b>Will my instances break when an AI updates?</b></summary>
 
-No. It uses Claude Code's own `CLAUDE_CONFIG_DIR` environment variable. Launchers are a few lines of shell or batch script that set it and run `claude`. Uninstall claude-instances and Claude Code is exactly as it was.
-
-</details>
-
-<details>
-<summary><b>Will my instances break when Claude Code updates?</b></summary>
-
-No. Launchers call `claude` by name, so they always run the Claude Code you have installed, current version included. All instances share one install and its updates.
+Launchers call the AI by name, so they always run the version you have installed. If an AI changes the files its account is in, `ls` may stop showing the account, but the instance keeps working.
 
 </details>
 
 <details>
-<summary><b>Can I run two instances at the same time?</b></summary>
+<summary><b>Are my originals affected?</b></summary>
 
-Yes, in separate terminals, even in the same project folder. Each one uses its own login and session history.
-
-</details>
-
-<details>
-<summary><b>Is my original <code>claude</code> affected?</b></summary>
-
-No. `claude` and `~/.claude` are never modified. They show up as `main` in `ls` and in the app, but `rm main` and `rename main` are refused. The only exception: the desktop app writes to `~/.claude` when you save a file in its editor for `main`.
+No. They show up in `ls` and in the app, but can't be removed or renamed. The only exception: the desktop app writes to their folders when you save a file of theirs in its editor.
 
 </details>
 
 <details>
 <summary><b>What does <code>--copy-config</code> copy?</b></summary>
 
-`CLAUDE.md`, `settings.json`, `keybindings.json`, `skills/`, `agents/` and `commands/`. **Never** the login, history, sessions or project data.
-
-</details>
-
-<details>
-<summary><b>Do project settings (<code>.claude/</code> in a repo) stay separate?</b></summary>
-
-No. Project files, including `<project>/.claude/` and `<project>/CLAUDE.md`, are shared by every instance that opens the project, on purpose. Only user-level config is per instance.
-
-</details>
-
-<details>
-<summary><b>Can an instance use an API key instead of a subscription?</b></summary>
-
-Yes. Each instance logs in independently, so one can use a Claude subscription and another the Anthropic Console, an API key or a long-lived token (`claude-<name> setup-token`).
+Instructions, settings, skills and the like, per AI: see the [table](how-it-works.md#the-three-ais). **Never** logins or history. Copilot's `mcp-config.json` is left out because it often holds tokens. Codex keeps its MCP servers in `config.toml`, so they are copied with it: check it if you wrote tokens there.
 
 </details>
 
 <details>
 <summary><b>Can I keep the config folders somewhere else?</b></summary>
 
-Yes. Set `CLAUDE_INSTANCES_DIR` (default `~/.claude-instances`). To put the launchers somewhere other than `~/.local/bin`, set `CLAUDE_INSTANCE_BIN`, for both the installer and the command.
+Yes. Set `AI_INSTANCES_DIR` (default `~/.ai-instances`). To put the launchers somewhere other than `~/.local/bin`, set `AI_INSTANCE_BIN`, for both the installer and the command.
 
 </details>
 
 ## Troubleshooting
 
 > [!TIP]
-> Start with **`claude-instances doctor`**. It checks `claude` and the launcher folder on `PATH`, launchers that use the wrong folder, and instances logged in to the same account, and tells you the fix for each.
+> Start with **`ai-instances doctor`**. It checks the AIs and the launcher folder on `PATH`, stale launchers, shared accounts and variables that override logins, and tells you the fix for each.
 
 <details>
-<summary><b><code>claude-work</code>: command not found</b></summary>
+<summary><b>A new Copilot instance is already logged in, with the wrong account</b></summary>
+
+Copilot shares one keychain between its instances, and a folder without a user yet may pick up a login that is already there, or the GitHub CLI's. Run `/login` in that instance with the right account, and check with `/user`. From then on it remembers that user.
+
+</details>
+
+<details>
+<summary><b>All my Copilot instances use the same account</b></summary>
+
+`COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN` is probably set: Copilot uses it before any saved login. `ai-instances doctor` tells you which one. Unset it in your shell profile.
+
+</details>
+
+<details>
+<summary><b>Logging out of one Copilot instance logged out another</b></summary>
+
+They were on the same GitHub account, so they shared one keychain entry. Log in again in the one you want to keep.
+
+</details>
+
+<details>
+<summary><b><code>'work' does not say which AI it is for</code></b></summary>
+
+Names start with the AI: use `claude-work`, `copilot-work` or `codex-work`.
+
+</details>
+
+<details>
+<summary><b><code>copilot-work</code>: command not found</b></summary>
 
 1. **Open a new terminal.** Your current one may have started before the install.
-2. Check that `~/.local/bin` is on your `PATH`. `claude-instances self status` tells you (`binDirOnPath` in `--json`). `create` also warns when it isn't.
-3. Until then, `claude-instances run work` works from anywhere.
+2. Check that `~/.local/bin` is on your `PATH`. `ai-instances doctor` tells you.
+3. Until then, `ai-instances run copilot-work` works from anywhere.
 
 </details>
 
 <details>
-<summary><b>Plain <code>claude</code> opens with an instance's account</b></summary>
+<summary><b>"GitHub Copilot CLI was not found"</b></summary>
 
-Something in your shell has set `CLAUDE_CONFIG_DIR`, for example an earlier `claude-instances env <name>` or a line in your shell profile. Run `claude-instances env main` (piped to `iex`, or in `eval`) to clear it, or open a new terminal. Launchers always set their own folder, so `claude-<name>` isn't affected. `/status` inside Claude Code shows the account in use.
+The `copilot` on your `PATH` is VS Code's helper, and the real one isn't installed. Run `copilot` in a terminal to install it.
 
 </details>
 
 <details>
-<summary id="macos-both-instances-show-the-same-account"><b>macOS: both instances show the same account</b></summary>
+<summary><b>A plain command opens with an instance's account</b></summary>
 
-On macOS, Claude Code stores logins in the Keychain instead of the config folder. After logging in to each instance, run `claude-instances doctor` (it warns when two instances use the same account), or `/status` in each. If one shows the wrong account, run `/login` in it again. The desktop app shows login state on macOS, but not plan usage.
+Something in your shell has set its config variable, for example an earlier `ai-instances env <name>`. Run `ai-instances env --unset` (piped to `iex`, or in `eval`) or open a new terminal.
+
+</details>
+
+<details>
+<summary><b>macOS: two Claude Code instances show the same account</b></summary>
+
+On macOS, Claude Code stores logins in the Keychain instead of the config folder. Run `/status` in each. If one shows the wrong account, run `/login` in it again.
 
 </details>
 
 <details>
 <summary><b><code>rename</code> fails on Windows</b></summary>
 
-The instance is probably still running, and Windows keeps its folder locked. Close every `claude-<old>` session and try again.
+The instance is probably still running, and Windows keeps its folder locked. Close it and try again.
 
 </details>
 
 <details>
-<summary><b><code>create --copy-config</code>: "source config folder not found"</b></summary>
+<summary><b>"… already exists and was not created by ai-instances"</b></summary>
 
-There is no `~/.claude` yet, because the main Claude Code has never been started. Run `claude` once, or create the instance without `--copy-config`.
-
-</details>
-
-<details>
-<summary><b>"… already exists and was not created by claude-instances"</b></summary>
-
-A `claude-<name>` file exists in the launcher folder, but it doesn't carry the `claude-instance-managed` marker, so claude-instances won't touch it. Pick another name, or pass `--force` if you're sure you want to replace it.
+A file with that name exists in the launcher folder, but without the `ai-instance-managed` marker, so ai-instances won't touch it. It may belong to claude-instances. Pick another name, or pass `--force` if you're sure you want to replace it.
 
 </details>
 
 <details>
 <summary><b>I removed an instance by mistake</b></summary>
 
-Unless you used `--purge`, the config folder (login included) is still there. `claude-instances ls -a` shows it as `(removed)`, and `claude-instances create <name>` brings it back.
-
-</details>
-
-<details>
-<summary><b>The status line shows the instance name. Can I remove it?</b></summary>
-
-Yes. Delete the `statusLine` and `companyAnnouncements` entries from `~/.claude-instances/<name>/settings.json`, or create instances with `--no-badge`. Your own status line is never overwritten: the badge is only added if no status line is set.
+Unless you used `--purge`, the config folder is still there. `ai-instances ls -a` shows it as `(removed)`, and `ai-instances create <name>` brings it back.
 
 </details>
 
@@ -165,7 +165,7 @@ Yes. Delete the `statusLine` and `companyAnnouncements` entries from `~/.claude-
 <details>
 <summary><b>Windows says the app is from an unknown publisher</b></summary>
 
-The release builds aren't code-signed yet, so SmartScreen asks before the first start. Click **More info → Run anyway**. Every release file has a signed build provenance attestation, so you can check where it came from first: `gh attestation verify <file> --repo ribeirohugo/claude-instances`. Or [build it yourself](desktop-app.md#get-the-app).
+The release builds aren't code-signed yet, so SmartScreen asks before the first start. Click **More info → Run anyway**. Every release file has a signed build provenance attestation, so you can check where it came from first: `gh attestation verify <file> --repo ribeirohugo/ai-instances`. Or [build it yourself](desktop-app.md#get-the-app).
 
 </details>
 
@@ -173,6 +173,13 @@ The release builds aren't code-signed yet, so SmartScreen asks before the first 
 <summary><b>The plan usage column says "usage unavailable"</b></summary>
 
 The usage comes from the endpoint Claude Code's `/usage` reads, which is not a documented API. If it changes, or you're offline, the app shows "usage unavailable" and everything else keeps working. On macOS usage isn't available, because the login is in the Keychain.
+
+</details>
+
+<details>
+<summary><b>Copilot and Codex show no plan usage</b></summary>
+
+Only Claude Code's can be read by the app. For Copilot, type `/usage` in a session or see your Copilot settings on GitHub; for Codex, type `/status` in a session.
 
 </details>
 
@@ -186,7 +193,7 @@ The app never renews tokens itself, because doing so could log out a running ses
 <details>
 <summary><b>An instance is running but shows as idle</b></summary>
 
-The app recognizes instances started through their launcher (`claude-<name>`) or `claude-instances run`. A plain `claude` started after `claude-instances env <name>` counts as idle for that instance.
+The app recognizes instances started through their own command or `ai-instances run`. A plain command started after `ai-instances env <name>` is not recognized as that instance.
 
 </details>
 
@@ -199,4 +206,4 @@ AppArmor blocks Electron's sandbox for AppImages. Start it with `--no-sandbox`, 
 
 ---
 
-Still stuck? [Open an issue](https://github.com/ribeirohugo/claude-instances/issues) with the output of `claude-instances version` and `claude-instances doctor`.
+Still stuck? [Open an issue](https://github.com/ribeirohugo/ai-instances/issues) with the output of `ai-instances version` and `ai-instances doctor`.

@@ -1,6 +1,6 @@
 # 🚀 Getting started
 
-This guide takes you from nothing to two Claude Code accounts running side by side in about two minutes.
+This guide takes you from nothing to two AI accounts running side by side in about two minutes.
 
 **Contents:** [Requirements](#requirements) · [Install](#1-install) · [Create instances](#2-create-your-instances) · [Log in](#3-log-in) · [Daily use](#4-daily-use) · [Use an instance in the current shell](#5-use-an-instance-in-the-current-shell) · [Tidy up](#6-rename-clone-and-remove) · [Update and uninstall](#update-and-uninstall)
 
@@ -8,7 +8,8 @@ This guide takes you from nothing to two Claude Code accounts running side by si
 
 ## Requirements
 
-- **Claude Code** installed, with `claude` on your `PATH`. Check with `claude --version`.
+- **At least one AI** installed, on your `PATH`: Claude Code (`claude`), GitHub Copilot CLI (`copilot`) or OpenAI Codex CLI (`codex`). Check with `copilot --version`, for example.
+- VS Code adds a `copilot` of its own to the `PATH`, which only starts the real one and offers to install it. `ai-instances doctor` tells you when that is all you have.
 - **Windows 10/11, macOS or Linux.** On Windows, PowerShell, cmd and Git Bash all work.
 
 ## 1. Install
@@ -19,23 +20,23 @@ This guide takes you from nothing to two Claude Code accounts running side by si
 <td>
 
 ```powershell
-irm https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.ps1 | iex
 ```
 
 </td>
 <td>
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.sh | sh
 ```
 
 </td>
 </tr>
 </table>
 
-**Windows, from cmd or Explorer:** download [`install.bat`](install.bat) and double-click it, or run this in cmd:
+**Windows, from cmd or Explorer:** download [`install.bat`](../install.bat) and double-click it, or run this in cmd:
 ```bat
-curl -fsSLO https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.bat && install.bat
+curl -fsSLO https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.bat && install.bat
 ```
 It runs `install.ps1` for you, so it does exactly the same thing.
 
@@ -43,151 +44,141 @@ The installer:
 
 1. downloads the release for your OS and CPU from GitHub,
 2. checks it against the release's `checksums.txt`,
-3. runs `claude-instances self install`, which copies it to `~/.local/bin`.
+3. runs `ai-instances self install`, which copies it to `~/.local/bin`.
 
-It never replaces a newer version, and it replaces the earlier shell/PowerShell script version of claude-instances (your instances are kept). **Open a new terminal** afterwards, then check:
+It never replaces a newer version. **Open a new terminal** afterwards, then check:
 
 ```sh
-claude-instances version
-claude-instances doctor      # checks claude and the launcher folder are on PATH
+ai-instances version
+ai-instances doctor      # checks your AIs and the launcher folder are on PATH
 ```
 
 Optional: <kbd>Tab</kbd> completion for commands and instance names (see [`completion`](cli-reference.md#completion) for zsh, fish and PowerShell):
 
 ```sh
-echo 'eval "$(claude-instances completion bash)"' >> ~/.bashrc
+echo 'eval "$(ai-instances completion bash)"' >> ~/.bashrc
 ```
 
 <details>
 <summary><b>Other ways to install</b></summary>
 
-- **A specific release:** set `CLAUDE_INSTANCES_VERSION` first.
+- **A specific release:** set `AI_INSTANCES_VERSION` first.
   ```sh
-  curl -fsSL https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.sh | CLAUDE_INSTANCES_VERSION=v0.1.0 sh
+  curl -fsSL https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.sh | AI_INSTANCES_VERSION=v0.1.0 sh
   ```
   ```powershell
-  $env:CLAUDE_INSTANCES_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.ps1 | iex
+  $env:AI_INSTANCES_VERSION = 'v0.1.0'; irm https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.ps1 | iex
   ```
 - **From a clone** (needs Go 1.27):
   ```sh
-  cd core && go run ./cmd/claude-instances self install
+  cd core && go run ./cmd/ai-instances self install
   ```
 - **With the desktop app:** it ships with its own copy of the CLI and offers to install it when it is missing or older. See [Desktop app](desktop-app.md).
-- **Another folder:** set `CLAUDE_INSTANCE_BIN` for both the installer and the command.
+- **Another folder:** set `AI_INSTANCE_BIN` for both the installer and the command.
 
 </details>
 
 ## 2. Create your instances
 
 ```sh
-claude-instances create work
-claude-instances create personal
+ai-instances create claude-work
+ai-instances create copilot-work
 ```
 
-Each `create` makes:
+The name is the command, and starts with the AI it is for: `claude-`, `copilot-` or `codex-`. Each `create` makes:
 
-- a command, `claude-<name>`, in `~/.local/bin`,
-- a config folder, `~/.claude-instances/<name>`,
-- a name badge in that folder's `settings.json`, so the instance shows its name inside Claude Code (see [below](#see-which-instance-you-are-in)).
+- the command, in `~/.local/bin`,
+- a config folder, `~/.ai-instances/<name>`,
+- for Claude Code and Copilot, a name badge in that folder's `settings.json`, so the AI shows which instance it is.
 
 ### Start from an existing setup
 
-A new instance starts empty by default. To reuse the `CLAUDE.md`, settings, keybindings, skills, agents and commands you already have:
+A new instance starts empty by default. To reuse the instructions, settings, skills and agents you already have:
 
 ```sh
-claude-instances create personal --copy-config   # copy from your main ~/.claude
-claude-instances create client-b --from client-a # copy from another instance
-claude-instances clone client-a client-b         # the same thing
+ai-instances create copilot-personal --copy-config        # copy from your original ~/.copilot
+ai-instances create claude-client-b --from claude-client-a # copy from another instance
+ai-instances clone claude-client-a claude-client-b         # the same thing
 ```
 
+Setups can only be copied between instances of the same AI, because their files are different. What is copied is in the [table](how-it-works.md#the-three-ais).
+
 > [!IMPORTANT]
-> Only setup is copied. **Logins, history and project data are never copied**, so every instance always has its own account.
+> Only setup is copied. **Logins and history are never copied.**
 
 ### Naming rules
 
-Names use lowercase letters, digits and dashes, for example `work`, `personal` or `client-a`. `main` is reserved for your original Claude Code.
+After the AI, names use lowercase letters, digits and dashes, for example `claude-work` or `copilot-client-a`. `claude`, `copilot` and `codex` on their own are your originals.
 
 ## 3. Log in
 
-Start each instance once. Claude Code asks you to log in the first time:
+Start each instance once and log in:
 
-```sh
-claude-work        # log in with your work account
-claude-personal    # log in with your personal account
-```
+| AI | Log in | See the account |
+|---|---|---|
+| Claude Code | It asks the first time, or `/login` | `/status` |
+| GitHub Copilot CLI | `/login` | `/user` |
+| OpenAI Codex CLI | It asks the first time, or `codex-work login` | `codex-work login status` (how, not which account) |
+
+> [!IMPORTANT]
+> **Log in to each new Copilot instance yourself.** Copilot keeps its logins in the system keychain, shared by all its instances, and each instance only remembers which user it last used. Until you run `/login` in a new one, Copilot may start with a login it finds elsewhere: another instance's, or the GitHub CLI's. Check with `/user`. After that, each instance stays on its own account.
 
 Then confirm which account each one uses:
 
 ```sh
-claude-instances ls
+ai-instances ls
 ```
 
 ```
-NAME           COMMAND              ACCOUNT                        LAST USED         CONFIG
-main           claude               me@example.com                 2026-12-11 09:35  ~/.claude
-personal       claude-personal      me@example.org                 2026-12-10 21:14  ~/.claude-instances/personal
-work           claude-work          me@acme.dev                    2026-12-11 14:52  ~/.claude-instances/work
+NAME                 AI                  ACCOUNT                        LAST USED         CONFIG
+claude               Claude Code         me@example.com                 2026-12-11 09:35  ~/.claude
+claude-work          Claude Code         me@acme.dev                    2026-12-11 14:52  ~/.ai-instances/claude-work
+copilot              GitHub Copilot CLI  octocat                        2026-12-10 21:14  ~/.copilot
+copilot-work         GitHub Copilot CLI  octocat-acme                   2026-12-11 15:20  ~/.ai-instances/copilot-work
+codex-work           OpenAI Codex CLI    (logged in)                    2026-12-11 16:03  ~/.ai-instances/codex-work
 ```
 
-Inside Claude Code, `/status` shows the same thing. `claude-instances doctor` warns if two instances ended up on the same account.
-
-> [!NOTE]
-> **macOS:** Claude Code stores logins in the Keychain. After logging in to two instances, run `/status` in each to make sure they show different accounts. See the [FAQ](faq.md#macos-both-instances-show-the-same-account).
+`ai-instances doctor` warns if two instances ended up on the same account, or if a variable such as `GH_TOKEN` overrides the login of all of them.
 
 ## 4. Daily use
 
 ```sh
-claude-work                  # start the work instance
-claude-work -c               # continue the last conversation (any claude flag works)
-claude-instances run work -c # the same, through the CLI
-claude                       # your original Claude Code, as always
+copilot-work                          # start the work instance
+copilot-work --continue               # any argument of the AI works
+ai-instances run copilot-work --continue  # the same, through the CLI
+copilot                               # your original, as always
 ```
 
 Instances can run **at the same time**, in different terminals or even in the same project folder.
 
-### See which instance you are in
-
-Each instance shows its name in two places:
-
-- **Status line:** `claude-work` stays visible at the bottom of the screen.
-- **Startup message:** `Claude Code instance: work` appears when it starts.
-
-Launchers also set `CLAUDE_INSTANCE=<name>`, which you can use in your own status line script, hooks or shell prompt:
-
-```sh
-echo "[$CLAUDE_INSTANCE] $(pwd)"
-```
-
-Don't want the badge? Create with `--no-badge`, or remove the `statusLine` and `companyAnnouncements` entries from the instance's `settings.json` at any time.
+Launchers also set `AI_INSTANCE=<name>`, which you can use in your own status line script, hooks or shell prompt. Don't want the badge? Create with `--no-badge`, or remove `statusLine` and `companyAnnouncements` from the instance's `settings.json`.
 
 ## 5. Use an instance in the current shell
 
-Sometimes you want plain `claude`, or a tool that calls it, to use an instance. `env` prints the line that does it for the current shell only:
+Sometimes you want the plain command, or a tool that calls it, to use an instance. `env` prints the line that does it for the current shell only:
 
 ```powershell
-claude-instances env work | iex          # PowerShell
+ai-instances env copilot-work | iex          # PowerShell
 ```
 
 ```sh
-eval "$(claude-instances env work)"      # bash / zsh / Git Bash
+eval "$(ai-instances env copilot-work)"      # bash / zsh / Git Bash
 ```
 
-```sh
-claude                                   # now uses the work instance
-claude-instances env main | iex          # (or eval) switch back to ~/.claude
-```
+`ai-instances env copilot` switches Copilot back to your original, and `ai-instances env --unset` does it for every AI.
 
 ## 6. Rename, clone and remove
 
 ```sh
-claude-instances rename client-a acme    # close the instance first
-claude-instances clone acme acme-staging # same setup, fresh login
-claude-instances rm acme-staging         # removes the command, keeps the config folder
-claude-instances ls -a                   # kept folders show as (removed)
-claude-instances create acme-staging     # brings it back, reusing the kept folder
-claude-instances prune                   # deletes kept folders (asks first)
-claude-instances rm acme --purge         # removes the command and deletes the config (asks you to type the name)
+ai-instances rename claude-client-a claude-acme   # close the instance first
+ai-instances rm claude-acme                       # removes the command, keeps the config folder
+ai-instances ls -a                                # kept folders show as (removed)
+ai-instances create claude-acme                   # brings it back, reusing the kept folder
+ai-instances prune                                # deletes kept folders (asks first)
+ai-instances rm claude-acme --purge               # removes both (asks you to type the name)
 ```
+
+Deleting a Copilot instance does not delete its login from the system keychain. Run `/logout` in it first if you want that.
 
 ## Update and uninstall
 
@@ -196,11 +187,11 @@ claude-instances rm acme --purge         # removes the command and deletes the c
 **Uninstall:**
 
 ```sh
-claude-instances rm work --purge     # optional, per instance
-claude-instances self uninstall      # removes claude-instances itself
+ai-instances rm claude-work --purge  # optional, per instance
+ai-instances self uninstall      # removes ai-instances itself
 ```
 
-Existing `claude-<name>` launchers keep working after the tool is uninstalled. Remove them with `rm` first if you want them gone.
+The commands of your instances keep working after the tool is uninstalled. Remove them with `rm` first if you want them gone.
 
 ---
 

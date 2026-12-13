@@ -9,30 +9,25 @@ import (
 	"strings"
 )
 
-// Environment variables that change where claude-instances keeps its files.
+// Environment variables that change where ai-instances keeps its files.
 const (
 	// EnvBinDir is the folder launchers are written to (default ~/.local/bin).
-	EnvBinDir = "CLAUDE_INSTANCE_BIN"
+	EnvBinDir = "AI_INSTANCE_BIN"
 	// EnvInstancesDir is the folder instance config folders live in
-	// (default ~/.claude-instances).
-	EnvInstancesDir = "CLAUDE_INSTANCES_DIR"
+	// (default ~/.ai-instances).
+	EnvInstancesDir = "AI_INSTANCES_DIR"
 )
 
-// Paths are the folders and files claude-instances works with.
+// Paths are the folders and files ai-instances works with.
 type Paths struct {
 	// OS is the target operating system, as runtime.GOOS names it.
 	OS string
 	// Home is the user's home folder.
 	Home string
-	// BinDir holds the launchers (claude-<name>) and claude-instances itself.
+	// BinDir holds the launchers (claude-work) and ai-instances itself.
 	BinDir string
 	// InstancesDir holds one config folder per instance.
 	InstancesDir string
-	// MainConfigDir is the main Claude Code's config folder, ~/.claude.
-	MainConfigDir string
-	// MainStateFile is the main Claude Code's state file. Claude Code keeps
-	// it next to the config folder, not in it.
-	MainStateFile string
 }
 
 // Windows reports whether the paths are for Windows.
@@ -42,18 +37,16 @@ func (p Paths) Windows() bool { return p.OS == "windows" }
 // Tests pass their own values; Detect uses the real ones.
 func New(goos, home string, getenv func(string) string) Paths {
 	p := Paths{
-		OS:            goos,
-		Home:          home,
-		BinDir:        getenv(EnvBinDir),
-		InstancesDir:  getenv(EnvInstancesDir),
-		MainConfigDir: filepath.Join(home, ".claude"),
-		MainStateFile: filepath.Join(home, ".claude.json"),
+		OS:           goos,
+		Home:         home,
+		BinDir:       getenv(EnvBinDir),
+		InstancesDir: getenv(EnvInstancesDir),
 	}
 	if p.BinDir == "" {
 		p.BinDir = filepath.Join(home, ".local", "bin")
 	}
 	if p.InstancesDir == "" {
-		p.InstancesDir = filepath.Join(home, ".claude-instances")
+		p.InstancesDir = filepath.Join(home, ".ai-instances")
 	}
 	return p
 }

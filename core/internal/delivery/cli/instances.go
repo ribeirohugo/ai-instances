@@ -6,33 +6,29 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
 // ---- create / clone -------------------------------------------------------------
 
 func (a *App) createCmd(s *streams) *cobra.Command {
 	var in usecase.CreateInput
-	var copyConfig bool
 	c := &cobra.Command{
 		Use:     "create <name>",
 		Aliases: []string{"add", "new"},
-		Short:   "Create the command 'claude-<name>' (config: ~/.claude-instances/<name>)",
+		Short:   "Create an instance and its command, e.g. claude-work or copilot-work",
 		Args:    noExtraArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			in.Name = firstArg(args)
-			if copyConfig && in.CopyFrom == "" {
-				in.CopyFrom = domain.MainName
-			}
 			return a.create(s, in)
 		},
 	}
 	f := c.Flags()
-	f.BoolVar(&copyConfig, "copy-config", false, "copy CLAUDE.md, settings, keybindings, skills, agents, commands from your main ~/.claude")
-	f.StringVar(&in.CopyFrom, "from", "", "copy the same items from another instance instead ('main' is ~/.claude)")
+	f.BoolVar(&in.CopyMain, "copy-config", false, "copy instructions, settings, skills and the like from your original of the same AI")
+	f.StringVar(&in.CopyFrom, "from", "", "copy the same items from another instance of the same AI instead")
 	f.BoolVarP(&in.Force, "force", "f", false, "rewrite the launcher if it already exists")
-	f.BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name in Claude Code")
+	f.BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name inside the AI")
 	return c
 }
 
@@ -49,7 +45,7 @@ func (a *App) cloneCmd(s *streams) *cobra.Command {
 		},
 	}
 	c.Flags().BoolVarP(&in.Force, "force", "f", false, "rewrite the launcher if it already exists")
-	c.Flags().BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name in Claude Code")
+	c.Flags().BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name inside the AI")
 	return c
 }
 
@@ -57,7 +53,7 @@ func (a *App) create(s *streams, in usecase.CreateInput) error {
 	res, err := a.Instances.Create(in)
 	if res != nil {
 		s.printf("Created instance '%s'\n", res.Name)
-		s.printf("  command: %s\n", res.Name.Command())
+		s.printf("  command: %s (%s)\n", res.Name, res.Name.Tool().Label)
 		s.printf("  config:  %s\n", res.ConfigDir)
 		if res.CopiedFrom != "" {
 			s.printf("Copying config from %s\n", res.CopiedFrom)
@@ -77,9 +73,14 @@ func (a *App) create(s *streams, in usecase.CreateInput) error {
 		return err
 	}
 	if !res.BinDirOnPath {
-		s.printf("\nWarning: %s is not on your PATH, so '%s' will not be found.\n", res.BinDir, res.Name.Command())
+		s.printf("\nWarning: %s is not on your PATH, so '%s' will not be found.\n", res.BinDir, res.Name)
 	}
-	s.printf("\nRun '%s' (or: claude-instances run %s). It will ask you to log in.\n", res.Name.Command(), res.Name)
+	t := res.Name.Tool()
+	s.printf("\nRun '%s' (or: ai-instances run %s) and log in.\n", res.Name, res.Name)
+	s.printf("In %s: %s.\n", t.Label, t.Login)
+	if t.LoginNote != "" {
+		s.printf("Note: %s\n", t.LoginNote)
+	}
 	return nil
 }
 
@@ -90,7 +91,7 @@ func (a *App) listCmd(s *streams) *cobra.Command {
 	c := &cobra.Command{
 		Use:     "ls",
 		Aliases: []string{"list", "ps"},
-		Short:   "List instances (the first row, 'main', is your original 'claude')",
+		Short:   "List instances, and the original of each AI",
 		Args:    noExtraArgs(0),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			if quiet {
@@ -116,38 +117,51 @@ func (a *App) listCmd(s *streams) *cobra.Command {
 		},
 	}
 	c.Flags().BoolVarP(&all, "all", "a", false, "also show config folders left behind by 'rm'")
-	c.Flags().BoolVarP(&quiet, "quiet", "q", false, "print names only (without 'main')")
+	c.Flags().BoolVarP(&quiet, "quiet", "q", false, "print names only (without the originals)")
 	c.Flags().BoolVarP(&sizes, "size", "s", false, "also show the size of each config folder")
 	c.Flags().BoolVar(&asJSON, "json", false, "print as JSON")
 	return c
 }
 
 func printTable(s *streams, list []domain.Instance, sizes bool) {
-	const row = "%-14s %-20s %-30s %-17s %s\n"
-	const sizedRow = "%-14s %-20s %-30s %-17s %-9s %s\n"
+	const row = "%-20s %-19s %-30s %-17s %s\n"
+	const sizedRow = "%-20s %-19s %-30s %-17s %-9s %s\n"
 	if sizes {
-		s.printf(sizedRow, "NAME", "COMMAND", "ACCOUNT", "LAST USED", "SIZE", "CONFIG")
+		s.printf(sizedRow, "NAME", "AI", "ACCOUNT", "LAST USED", "SIZE", "CONFIG")
 	} else {
-		s.printf(row, "NAME", "COMMAND", "ACCOUNT", "LAST USED", "CONFIG")
+		s.printf(row, "NAME", "AI", "ACCOUNT", "LAST USED", "CONFIG")
 	}
+	instances := 0
 	for _, i := range list {
-		cmd := i.Command()
+		ai := i.Name.Tool().Label
 		if i.Removed {
-			cmd = "(removed)"
+			ai = "(removed)"
 		}
-		acct := i.Account.Email
-		if acct == "" {
-			acct = "-"
+		if !i.Main {
+			instances++
 		}
+		acct := accountText(i.Account, "-")
 		if sizes {
-			s.printf(sizedRow, i.Name, cmd, acct, formatTime(i), formatSize(i.SizeBytes), i.ConfigDir)
+			s.printf(sizedRow, i.Name, ai, acct, formatTime(i), formatSize(i.SizeBytes), i.ConfigDir)
 		} else {
-			s.printf(row, i.Name, cmd, acct, formatTime(i), i.ConfigDir)
+			s.printf(row, i.Name, ai, acct, formatTime(i), i.ConfigDir)
 		}
 	}
-	if len(list) <= 1 {
-		s.printf("\nNo instances yet. Create one with: claude-instances create <name>\n")
+	if instances == 0 {
+		s.printf("\nNo instances yet. Create one with: ai-instances create <name>, e.g. claude-work or copilot-work\n")
 	}
+}
+
+// accountText is the user of an account, or whether there is a login when
+// the user is not known.
+func accountText(a domain.Account, none string) string {
+	switch {
+	case a.User != "":
+		return a.User
+	case a.LoggedIn:
+		return "(logged in)"
+	}
+	return none
 }
 
 func (a *App) inspectCmd(s *streams) *cobra.Command {
@@ -173,10 +187,7 @@ func (a *App) inspectCmd(s *streams) *cobra.Command {
 }
 
 func printDetails(s *streams, i domain.Instance) {
-	acct := i.Account.Email
-	if acct == "" {
-		acct = "not logged in"
-	}
+	acct := accountText(i.Account, "not logged in")
 	if i.Account.Org != "" {
 		acct += " (" + i.Account.Org + ")"
 	}
@@ -185,9 +196,10 @@ func printDetails(s *streams, i domain.Instance) {
 		cmd = "(removed)"
 	}
 	s.printf("Name:       %s\n", i.Name)
+	s.printf("AI:         %s\n", i.Name.Tool().Label)
 	s.printf("Command:    %s\n", cmd)
 	if i.Main {
-		s.printf("Managed:    no (your main Claude Code; never changed or removed by claude-instances)\n")
+		s.printf("Managed:    no (your original; never changed or removed by ai-instances)\n")
 	}
 	s.printf("Config:     %s\n", i.ConfigDir)
 	for _, l := range i.Launchers {
@@ -202,10 +214,10 @@ func printDetails(s *streams, i domain.Instance) {
 
 func (a *App) runCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:     "run <name> [claude args...]",
+		Use:     "run <name> [args...]",
 		Aliases: []string{"start"},
-		Short:   "Start an instance ('main' runs plain claude); extra args go to claude",
-		// Everything after the name belongs to claude, flags included.
+		Short:   "Start an instance; extra args go to the AI",
+		// Everything after the name belongs to the AI, flags included.
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 && (args[0] == "-h" || args[0] == "--help") {
@@ -244,7 +256,7 @@ func (a *App) renameCmd(s *streams) *cobra.Command {
 				return err
 			}
 			s.printf("Renamed '%s' to '%s'\n", args[0], name)
-			s.printf("  command: %s\n", name.Command())
+			s.printf("  command: %s\n", name)
 			s.printf("  config:  %s\n", dir)
 			return nil
 		},
@@ -266,7 +278,7 @@ func (a *App) removeCmd(s *streams) *cobra.Command {
 			}
 			outcomes, err := a.Instances.Remove(args, purge, confirm)
 			for _, o := range outcomes {
-				s.printf("Removed command '%s'\n", o.Name.Command())
+				s.printf("Removed command '%s'\n", o.Name)
 				switch {
 				case !o.ConfigFound:
 				case o.Deleted:
@@ -274,7 +286,7 @@ func (a *App) removeCmd(s *streams) *cobra.Command {
 				case o.Declined:
 					s.printf("Kept config folder %s\n", o.ConfigDir)
 				default:
-					s.printf("Kept config folder %s (delete later with: claude-instances prune)\n", o.ConfigDir)
+					s.printf("Kept config folder %s (delete later with: ai-instances prune)\n", o.ConfigDir)
 				}
 			}
 			return err
@@ -324,12 +336,13 @@ func (a *App) envCmd(s *streams) *cobra.Command {
 	var shell string
 	c := &cobra.Command{
 		Use:   "env <name>",
-		Short: "Print the line that points 'claude' in this shell at an instance",
-		Long: `Print the line that points 'claude' in this shell at an instance
-('env main' points it back at ~/.claude).
+		Short: "Print the line that points the plain command in this shell at an instance",
+		Long: `Print the line that makes the plain command of an AI (claude, copilot or codex)
+use an instance, in this shell only. 'env claude' undoes it for Claude Code,
+'env copilot' for Copilot, and so on; 'env --unset' undoes it for all.
 
-  sh, bash, zsh:   eval "$(claude-instances env work)"
-  PowerShell:      claude-instances env work | Invoke-Expression`,
+  sh, bash, zsh:   eval "$(ai-instances env copilot-work)"
+  PowerShell:      ai-instances env copilot-work | Invoke-Expression`,
 		Args: noExtraArgs(1),
 		RunE: func(_ *cobra.Command, args []string) error {
 			if shell == "" {
@@ -354,7 +367,7 @@ func (a *App) envCmd(s *streams) *cobra.Command {
 
 // defaultShell is sh, except in a Windows console outside Git Bash.
 func (a *App) defaultShell() string {
-	if v := a.Getenv("CLAUDE_INSTANCES_SHELL"); v != "" {
+	if v := a.Getenv("AI_INSTANCES_SHELL"); v != "" {
 		return v
 	}
 	if a.Paths.Windows() && a.Getenv("MSYSTEM") == "" {
@@ -369,10 +382,12 @@ func (a *App) defaultShell() string {
 // desktop app reads. Keys and types must stay compatible.
 type instanceJSON struct {
 	Name      string   `json:"name"`
+	Tool      string   `json:"tool"`
 	Command   *string  `json:"command"`
 	Main      bool     `json:"main"`
 	Config    string   `json:"config"`
 	Launchers []string `json:"launchers"`
+	LoggedIn  bool     `json:"loggedIn"`
 	Account   *string  `json:"account"`
 	Org       *string  `json:"org"`
 	LastUsed  *string  `json:"lastUsed"`
@@ -382,11 +397,13 @@ type instanceJSON struct {
 func toJSON(i domain.Instance, withSize bool) instanceJSON {
 	out := instanceJSON{
 		Name:      string(i.Name),
+		Tool:      i.Name.Tool().ID,
 		Command:   optional(i.Command()),
 		Main:      i.Main,
 		Config:    i.ConfigDir,
 		Launchers: i.Launchers,
-		Account:   optional(i.Account.Email),
+		LoggedIn:  i.Account.LoggedIn,
+		Account:   optional(i.Account.User),
 		Org:       optional(i.Account.Org),
 	}
 	if out.Launchers == nil {

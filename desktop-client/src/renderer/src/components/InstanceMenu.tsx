@@ -13,7 +13,7 @@ import TuneRounded from '@mui/icons-material/TuneRounded'
 import { Divider, IconButton, ListItemIcon, ListItemText, Menu, MenuItem, Tooltip } from '@mui/material'
 import { useState, type ReactNode } from 'react'
 import { actionAvailable, getAction } from '../../../shared/actions'
-import { commandFor } from '../../../shared/names'
+import { toolFor } from '../../../shared/names'
 import type { Instance } from '../../../shared/types'
 import { api } from '../api'
 import { useStore } from '../store'
@@ -29,9 +29,10 @@ export function InstanceMenu({ instance, running }: { instance: Instance; runnin
     fn()
   }
   const name = instance.name
-  const command = commandFor(name)
+  const tool = toolFor(name)
+  const logout = getAction(name, 'logout')
   const state = login[name]?.state
-  const canLogOut = state !== undefined && state !== 'logged-out' && actionAvailable(getAction('logout')!, state)
+  const canLogOut = state !== undefined && state !== 'logged-out' && logout !== undefined && actionAvailable(logout, state)
 
   return (
     <>
@@ -62,7 +63,7 @@ export function InstanceMenu({ instance, running }: { instance: Instance; runnin
           </ListItemIcon>
           <ListItemText>Open with options…</ListItemText>
         </MenuItem>
-        <MenuItem onClick={act(() => copy(command, `Copied ${command}`))}>
+        <MenuItem onClick={act(() => copy(name, `Copied ${name}`))}>
           <ListItemIcon>
             <ContentCopyRounded fontSize="small" />
           </ListItemIcon>
@@ -74,11 +75,11 @@ export function InstanceMenu({ instance, running }: { instance: Instance; runnin
           </ListItemIcon>
           <ListItemText>Open config folder</ListItemText>
         </MenuItem>
-        <MenuItem onClick={act(() => navigate({ page: 'instance', name, tab: 'settings' }))}>
+        <MenuItem onClick={act(() => navigate({ page: 'instance', name, tab: tool.files[0].file }))}>
           <ListItemIcon>
             <TuneRounded fontSize="small" />
           </ListItemIcon>
-          <ListItemText>Edit settings.json</ListItemText>
+          <ListItemText>Edit {tool.files[0].file}</ListItemText>
         </MenuItem>
         <Divider />
         {state !== 'logged-in' && (
@@ -101,7 +102,7 @@ export function InstanceMenu({ instance, running }: { instance: Instance; runnin
           <ListItemIcon>
             <BoltRounded fontSize="small" />
           </ListItemIcon>
-          <ListItemText secondary="Doctor, MCP servers, plugins…">Claude Code actions</ListItemText>
+          <ListItemText secondary="MCP servers, plugins…">{tool.label} actions</ListItemText>
         </MenuItem>
         <Divider />
         {!instance.main && (
@@ -124,7 +125,7 @@ export function InstanceMenu({ instance, running }: { instance: Instance; runnin
             <ListItemIcon>
               <LockOutlined fontSize="small" />
             </ListItemIcon>
-            <ListItemText secondary="claude-instances never renames or removes it">Your main Claude Code</ListItemText>
+            <ListItemText secondary="ai-instances never renames or removes it">Your original {tool.label}</ListItemText>
           </MenuItem>
         ) : (
           <MenuItem onClick={act(() => openDialog({ kind: 'delete', names: [name] }))} sx={{ color: 'error.main' }}>

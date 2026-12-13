@@ -1,4 +1,4 @@
-// Package cli is the command line interface of claude-instances: it parses
+// Package cli is the command line interface of ai-instances: it parses
 // arguments, calls the use cases and prints their results.
 package cli
 
@@ -13,8 +13,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/platform"
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/platform"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
 // App holds what the commands need. main builds it; tests build their own.
@@ -23,12 +23,12 @@ type App struct {
 	Self      *usecase.SelfInstall
 	Paths     platform.Paths
 	Version   string
-	// Getenv reads environment variables (CLAUDE_INSTANCES_SHELL, MSYSTEM).
+	// Getenv reads environment variables (AI_INSTANCES_SHELL, MSYSTEM).
 	Getenv func(string) string
 }
 
 // exitError ends the program with a code and no message, e.g. the exit
-// code of claude after 'run'.
+// code of the AI after 'run'.
 type exitError struct{ code int }
 
 func (e exitError) Error() string { return fmt.Sprintf("exit status %d", e.code) }
@@ -57,7 +57,7 @@ func (a *App) Execute(ctx context.Context, args []string, stdin io.Reader, stdou
 	if errors.As(err, &exit) {
 		return exit.code
 	}
-	_, _ = fmt.Fprintf(stderr, "claude-instances: %s\n", userMessage(err))
+	_, _ = fmt.Fprintf(stderr, "ai-instances: %s\n", userMessage(err))
 	return 1
 }
 
@@ -67,7 +67,7 @@ var unknownCommand = regexp.MustCompile(`^unknown command "([^"]*)"`)
 func userMessage(err error) string {
 	msg := err.Error()
 	if m := unknownCommand.FindStringSubmatch(msg); m != nil {
-		return fmt.Sprintf("unknown command '%s' (see: claude-instances help)", m[1])
+		return fmt.Sprintf("unknown command '%s' (see: ai-instances help)", m[1])
 	}
 	return msg
 }
@@ -93,34 +93,42 @@ func flagError(_ *cobra.Command, err error) error {
 	return err
 }
 
-const longHelp = `Run several fully independent Claude Code instances side by side, each with
-its own command (claude-<name>) and config folder (~/.claude-instances/<name>):
-separate login, settings, history, MCP servers, plugins and memory.
+const longHelp = `Run several fully independent instances of your AI command line tools side by
+side: Claude Code, GitHub Copilot CLI and OpenAI Codex CLI. Each instance has
+its own command and config folder (~/.ai-instances/<name>), so its own login,
+settings, history and MCP servers.
 
-'main' is your original 'claude' with ~/.claude. It is listed and inspected
-like an instance, but claude-instances never changes or removes it.
+The name of an instance is its command, and starts with the AI it is for:
 
-Names: lowercase letters, digits and dashes, e.g. work, personal, client-a.
-Logins and history are never copied. Set CLAUDE_INSTANCES_DIR to keep the
-config folders somewhere other than ~/.claude-instances, and
-CLAUDE_INSTANCE_BIN to put the launchers somewhere other than ~/.local/bin.`
+  ai-instances create claude-work      then run: claude-work
+  ai-instances create copilot-work     then run: copilot-work
+  ai-instances create codex-personal   then run: codex-personal
+
+'claude', 'copilot' and 'codex' on their own are your originals. They are
+listed and inspected like instances, but ai-instances never changes or
+removes them.
+
+Names use lowercase letters, digits and dashes. Logins and history are never
+copied. Set AI_INSTANCES_DIR to keep the config folders somewhere other than
+~/.ai-instances, and AI_INSTANCE_BIN to put the launchers somewhere other
+than ~/.local/bin.`
 
 func (a *App) root(s *streams) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "claude-instances",
-		Short:         "Manage independent Claude Code instances",
-		Long:          "claude-instances " + a.Version + " - manage independent Claude Code instances\n\n" + longHelp,
+		Use:           "ai-instances",
+		Short:         "Manage independent instances of Claude Code, Copilot and Codex",
+		Long:          "ai-instances " + a.Version + " - manage independent instances of your AI command line tools\n\n" + longHelp,
 		Version:       a.Version,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 	}
-	root.SetVersionTemplate("claude-instances {{.Version}}\n")
+	root.SetVersionTemplate("ai-instances {{.Version}}\n")
 	root.Flags().BoolP("version", "v", false, "print the version")
 	root.SetFlagErrorFunc(flagError)
 
 	root.AddGroup(
 		&cobra.Group{ID: "instances", Title: "Instances:"},
-		&cobra.Group{ID: "tool", Title: "claude-instances itself:"},
+		&cobra.Group{ID: "tool", Title: "ai-instances itself:"},
 	)
 	for _, c := range []*cobra.Command{
 		a.createCmd(s), a.cloneCmd(s), a.listCmd(s), a.inspectCmd(s), a.runCmd(),
@@ -152,7 +160,7 @@ func noExtraArgs(n int) cobra.PositionalArgs {
 func exactArgs(n int, usage string) cobra.PositionalArgs {
 	return func(_ *cobra.Command, args []string) error {
 		if len(args) != n {
-			return errors.New("usage: claude-instances " + usage)
+			return errors.New("usage: ai-instances " + usage)
 		}
 		return nil
 	}

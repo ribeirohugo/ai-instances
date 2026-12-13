@@ -1,14 +1,20 @@
 // Types shared by the Electron main process, the preload bridge and the UI.
 
 import type { ActionId } from './actions'
+import type { ToolId } from './tools'
 
-/** One Claude Code instance, as reported by `claude-instances inspect --json`. */
+/** One instance of an AI, as reported by `ai-instances inspect --json`. */
 export interface Instance {
+  /** Also the command that starts it, e.g. `copilot-work`. */
   name: string
-  /** `claude-<name>`, or null when the instance was removed and only its config folder is left. */
+  tool: ToolId
+  /** Same as the name, or null when the instance was removed and only its config folder is left. */
   command: string | null
   config: string
   launchers: string[]
+  /** The config folder has a login. */
+  loggedIn: boolean
+  /** Email or user name, when the AI's files show it. */
   account: string | null
   org: string | null
   /** ISO date of the last use, or null if never used. */
@@ -16,12 +22,12 @@ export interface Instance {
   sizeBytes: number
   /** True for config folders kept by `rm` (shown by `ls -a` as "(removed)"). */
   removed: boolean
-  /** True for the original Claude Code (`claude`, ~/.claude), which claude-instances never changes or removes. */
+  /** True for an AI's original (e.g. `claude`, ~/.claude), which ai-instances never changes or removes. */
   main: boolean
 }
 
 /**
- * - logged-in: Claude Code has a login it considers valid.
+ * - logged-in: the AI has a login it considers valid.
  * - logged-out: never logged in, or logged out.
  * - expired: the login itself has expired.
  * - rejected: the login looks valid locally, but the server refused it.
@@ -29,12 +35,13 @@ export interface Instance {
  */
 export type LoginState = 'logged-in' | 'logged-out' | 'expired' | 'rejected' | 'unknown'
 
-/** An instance's login, from `claude auth status`. */
+/** An instance's login, as its AI reports it. */
 export interface LoginStatus {
   state: LoginState
-  /** How it logs in, as Claude Code names it, e.g. `claude.ai`. */
+  /** How it logs in, as the AI names it, e.g. `claude.ai` or `ChatGPT`. */
   method: string | null
-  email: string | null
+  /** Email or user name; null when the AI does not tell. */
+  user: string | null
   org: string | null
   /** Subscription plan, e.g. `pro` or `max`. */
   plan: string | null
@@ -57,7 +64,7 @@ export interface UsageLimit {
   severity: string | null
 }
 
-/** Plan usage, as Claude Code's /usage shows it. */
+/** Plan usage, as Claude Code's /usage shows it. The app cannot read that of other AIs. */
 export interface PlanUsage {
   limits: UsageLimit[]
   /** Extra usage (pay as you go past the plan limits), when the plan has it. */
@@ -69,7 +76,7 @@ export interface PlanUsage {
   checkedAt: number
 }
 
-/** Instance name -> process ids of the Claude Code processes running for it. */
+/** Instance name -> process ids of its AI's processes. */
 export type RunningMap = Record<string, number[]>
 
 export type CliSource = 'custom' | 'installed' | 'bundled' | 'none'
@@ -80,12 +87,10 @@ export type CliSource = 'custom' | 'installed' | 'bundled' | 'none'
  */
 export type CliInstallAction = 'install' | 'update' | null
 
-/** The claude-instances command installed on this computer. */
+/** The ai-instances command installed on this computer. */
 export interface InstalledCli {
   path: string
   version: string | null
-  /** `script` is the earlier shell / PowerShell version, which the app replaces. */
-  kind: 'binary' | 'script'
 }
 
 export interface SystemInfo {
@@ -107,10 +112,8 @@ export interface SystemInfo {
     /** False when the launchers folder is missing from PATH, so terminals cannot find the commands. */
     binDirOnPath: boolean
   }
-  claude: {
-    found: boolean
-    version: string | null
-  }
+  /** Version of each AI, or null when it is not installed. */
+  tools: Record<ToolId, string | null>
   hasWindowsTerminal: boolean
 }
 
@@ -138,12 +141,13 @@ export interface AppSettings {
   terminal: TerminalSetting
   /** Folder instances start in; empty means the home folder. */
   defaultCwd: string
-  /** Path to the claude-instances program; empty means detect automatically. */
+  /** Path to the ai-instances program; empty means detect automatically. */
   cliPath: string
   /** Show the app's own background CLI calls in the terminal panel. */
   showBackground: boolean
   /**
-   * Fetch plan usage from api.anthropic.com with each instance's OAuth token.
+   * Fetch plan usage from api.anthropic.com with the OAuth token of each
+   * Claude Code instance.
    * Off: the app makes no network requests at all.
    */
   checkUsage: boolean
@@ -158,7 +162,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   checkUsage: true
 }
 
-export type CreateSource = { kind: 'empty' } | { kind: 'main' } | { kind: 'instance'; name: string }
+export type CreateSource = { kind: 'empty' } | { kind: 'original' } | { kind: 'instance'; name: string }
 
 export interface CreateOptions {
   name: string
@@ -169,12 +173,9 @@ export interface CreateOptions {
 export interface StartOptions {
   /** Working folder; empty uses the default from settings. */
   cwd?: string
-  /** Extra arguments for claude, as typed (e.g. `-c`). */
+  /** Extra arguments for the AI, as typed (e.g. `-c`). */
   args?: string
 }
-
-export const CONFIG_FILES = ['settings.json', 'CLAUDE.md', 'keybindings.json'] as const
-export type ConfigFile = (typeof CONFIG_FILES)[number]
 
 export interface ConfigFileContent {
   path: string
@@ -190,7 +191,7 @@ export interface Api {
   getSystemInfo(refresh?: boolean): Promise<SystemInfo>
   listInstances(): Promise<Instance[]>
   getRunning(): Promise<RunningMap>
-  /** Local login check (`claude auth status`) of each instance. No network, no tokens. */
+  /** Local login check of each instance. No network, no tokens. */
   checkLogin(names: string[]): Promise<Record<string, LoginStatus>>
   /** Plan usage from Anthropic's server. Also confirms the login is still accepted. No tokens. */
   checkUsage(name: string): Promise<PlanUsage>
@@ -201,17 +202,17 @@ export interface Api {
   restore(name: string): Promise<CliRun>
   prune(): Promise<CliRun>
   envCommand(name: string, shell: EnvShell): Promise<string>
-  /** Installs or updates the claude-instances command with the copy bundled with the app. */
+  /** Installs or updates the ai-instances command with the copy bundled with the app. */
   installCli(): Promise<CliRun>
   /** Runs a line typed in the terminal panel, e.g. `ls -a`. */
   exec(line: string): Promise<CliRun>
   start(name: string, options?: StartOptions): Promise<void>
-  /** Runs a Claude Code action for an instance: in a terminal window or in the background. */
+  /** Runs an action of an instance's AI: in a terminal window or in the background. */
   runAction(name: string, action: ActionId): Promise<CliRun>
-  readConfigFile(name: string, file: ConfigFile): Promise<ConfigFileContent>
-  writeConfigFile(name: string, file: ConfigFile, text: string): Promise<void>
+  readConfigFile(name: string, file: string): Promise<ConfigFileContent>
+  writeConfigFile(name: string, file: string, text: string): Promise<void>
   openPath(path: string): Promise<void>
-  openConfigFile(name: string, file: ConfigFile): Promise<void>
+  openConfigFile(name: string, file: string): Promise<void>
   openExternal(url: string): Promise<void>
   pickFolder(defaultPath?: string): Promise<string | null>
   pickFile(): Promise<string | null>

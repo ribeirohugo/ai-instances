@@ -1,21 +1,22 @@
-// Wraps the claude-instances command line tool (the Go program in ../core).
+// Wraps the ai-instances command line tool (the Go program in ../core).
 // Every change the app makes to instances goes through it, so the app and the
 // CLI never disagree.
 //
 // The app ships its own copy of the program (see electron-builder.yml). It
-// uses the installed claude-instances when that is the same version or newer,
+// uses the installed ai-instances when that is the same version or newer,
 // and its own copy otherwise, and it can install or update the command with
-// its copy ('claude-instances self install').
+// its copy ('ai-instances self install').
 
 import { spawn } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import type { CliInstallAction, CliRun, CliSource, Instance, InstalledCli } from '../shared/types'
-import { isValidName, MAIN_NAME } from '../shared/names'
+import { isOriginal, isValidName, toolFor } from '../shared/names'
+import type { Tool } from '../shared/tools'
 import { binDir, childEnv, configDir, home, isWindows } from './paths'
 
 /** File name of the program on this system. */
-export const CLI_BINARY = isWindows ? 'claude-instances.exe' : 'claude-instances'
+export const CLI_BINARY = isWindows ? 'ai-instances.exe' : 'ai-instances'
 
 export interface CliLocation {
   source: CliSource
@@ -25,7 +26,7 @@ export interface CliLocation {
   command(args: string[]): { program: string; args: string[] }
 }
 
-/** Output of `claude-instances self status --json`. */
+/** Output of `ai-instances self status --json`. */
 export interface SelfStatus {
   version: string
   installed: InstalledCli | null
@@ -97,7 +98,7 @@ export function parseSelfStatus(text: string): SelfStatus | null {
       version: j.version,
       installed:
         inst && typeof inst.path === 'string'
-          ? { path: inst.path, version: typeof inst.version === 'string' ? inst.version : null, kind: inst.kind === 'script' ? 'script' : 'binary' }
+          ? { path: inst.path, version: typeof inst.version === 'string' ? inst.version : null }
           : null,
       self: j.self === true,
       outdated: j.outdated,
@@ -155,10 +156,10 @@ function capture(program: string, args: string[], timeoutMs: number): Promise<st
   })
 }
 
-/** First line of a failed run's error output, without the "claude-instances: " prefix. */
+/** First line of a failed run's error output, without the "ai-instances: " prefix. */
 export function errorMessage(run: CliRun): string {
   const text = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/)[0] ?? ''
-  return text.replace(/^claude-instances:\s*/, '') || `claude-instances exited with code ${run.exitCode}`
+  return text.replace(/^ai-instances:\s*/, '') || `ai-instances exited with code ${run.exitCode}`
 }
 
 /** Parses the CLI's last-use time (RFC 3339). */
@@ -220,7 +221,7 @@ export class Cli {
     const run = this.newRun(args, quiet, display)
     const loc = await this.locate()
     if (!loc) {
-      run.stderr = 'claude-instances: the claude-instances command was not found. Install it, or set its path in Settings.'
+      run.stderr = 'ai-instances: the ai-instances command was not found. Install it, or set its path in Settings.'
       return this.finish(run, 127)
     }
     const { program, args: argv } = build(loc)
@@ -228,7 +229,7 @@ export class Cli {
   }
 
   /**
-   * Installs or updates the claude-instances command with the program bundled
+   * Installs or updates the ai-instances command with the program bundled
    * with the app. The bundled program does nothing when the same or a newer
    * version is installed already.
    */
@@ -236,7 +237,7 @@ export class Cli {
     const result = this.queue.then(async () => {
       const { bundled } = await this.info()
       if (!bundled) {
-        return this.note(['self', 'install'], '', 'claude-instances: this build of the app has no bundled claude-instances to install\n', 1)
+        return this.note(['self', 'install'], '', 'ai-instances: this build of the app has no bundled ai-instances to install\n', 1)
       }
       const run = this.newRun(['self', 'install'], false)
       const done = await this.spawnRun(run, bundled, ['self', 'install'], childEnv(), TIMEOUT_MS)
@@ -248,7 +249,7 @@ export class Cli {
   }
 
   /**
-   * Runs another program (Claude Code itself) and records it in the terminal
+   * Runs another program (an AI itself) and records it in the terminal
    * panel like a CLI run, shown as `display`.
    */
   external(display: string, program: string, argv: string[], env: NodeJS.ProcessEnv, timeoutMs: number): Promise<CliRun> {
@@ -317,13 +318,13 @@ export class Cli {
     const known = (await this.info()).version
     if (known) return known
     const r = await this.run(['version'], true)
-    const m = /claude-instances\s+(\S+)/.exec(r.stdout)
+    const m = /ai-instances\s+(\S+)/.exec(r.stdout)
     return r.exitCode === 0 && m ? m[1] : null
   }
 
   /**
-   * The main Claude Code first, then all instances, including config folders
-   * left behind by `rm` (marked `removed`), in one run of the CLI.
+   * The original of each AI and all instances, including config folders left
+   * behind by `rm` (marked `removed`), in one run of the CLI.
    */
   async list(): Promise<Instance[]> {
     const r = await this.run(['ls', '-a', '--size', '--json'], true)
@@ -332,9 +333,9 @@ export class Cli {
     try {
       parsed = JSON.parse(r.stdout)
     } catch {
-      throw new Error('could not read the output of claude-instances ls --json')
+      throw new Error('could not read the output of ai-instances ls --json')
     }
-    if (!Array.isArray(parsed)) throw new Error('could not read the output of claude-instances ls --json')
+    if (!Array.isArray(parsed)) throw new Error('could not read the output of ai-instances ls --json')
     return parsed.map((j) => toInstance(j as Record<string, unknown>)).filter((i): i is Instance => i !== null)
   }
 
@@ -351,17 +352,19 @@ export class Cli {
 
 function toInstance(j: Record<string, unknown>): Instance | null {
   const name = typeof j?.name === 'string' ? j.name : ''
-  // Only trust 'main' when the CLI says it is the main Claude Code.
-  const main = name === MAIN_NAME && j.main === true
+  // Only trust an original when the CLI says it is one.
+  const main = isOriginal(name) && j.main === true
   if (!main && !isValidName(name)) return null
-  const command = main ? 'claude' : typeof j.command === 'string' && j.command ? j.command : null
+  const command = main || (typeof j.command === 'string' && j.command) ? name : null
   return {
     name,
+    tool: toolFor(name).id,
     command,
     // Computed here rather than read from the output, which may not survive
     // the console code page for non-ASCII user names.
     config: configDir(name),
     launchers: toStringArray(j.launchers),
+    loggedIn: j.loggedIn === true,
     account: typeof j.account === 'string' && j.account ? j.account : null,
     org: typeof j.org === 'string' && j.org ? j.org : null,
     lastUsed: parseLastUsed(j.lastUsed),
@@ -380,8 +383,8 @@ export function splitArgs(line: string): string[] {
   return out
 }
 
-/** Version of Claude Code itself, or null when `claude` is not on PATH. */
-export function claudeVersion(): Promise<string | null> {
+/** Version of an AI, or null when its command is not on PATH (or is only a helper that installs it). */
+export function toolVersion(tool: Tool): Promise<string | null> {
   const attempt = (program: string, args: string[]): Promise<string | null> =>
     new Promise((resolve) => {
       let out = ''
@@ -395,12 +398,12 @@ export function claudeVersion(): Promise<string | null> {
       })
       child.on('close', (code) => {
         clearTimeout(timer)
-        const m = /\d+\.\d+\.\d+\S*/.exec(out)
+        const m = /\d+\.\d+\.\d+(?:-[\w.]*\w)?/.exec(out)
         resolve(code === 0 && m ? m[0] : null)
       })
     })
-  return attempt('claude', ['--version']).then((v) =>
-    v !== null || !isWindows ? v : attempt('cmd.exe', ['/d', '/c', 'claude', '--version'])
+  return attempt(tool.id, ['--version']).then((v) =>
+    v !== null || !isWindows ? v : attempt('cmd.exe', ['/d', '/c', tool.id, '--version'])
   )
 }
 

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Blocks the commit if the security audit fails (same checks as CI: no Claude
-# Code logins or tokens committed, no high npm advisories), or if the staged
+# Blocks the commit if the security audit fails (same checks as CI: no AI
+# logins or tokens committed, no high npm advisories), or if the staged
 # changes fail their lint or tests:
 #
 #   *.sh                            shellcheck

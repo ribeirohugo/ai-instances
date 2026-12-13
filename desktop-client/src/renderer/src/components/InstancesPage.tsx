@@ -26,24 +26,28 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography
 } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { useMemo, useState, type ReactNode } from 'react'
+import { toolFor } from '../../../shared/names'
+import { TOOL_IDS, TOOLS, type ToolId } from '../../../shared/tools'
 import type { Instance, LoginStatus } from '../../../shared/types'
 import { api, isWindows, REPO_URL } from '../api'
 import { absoluteTime, formatSize, planLabel, relativeTime, tildePath } from '../format'
 import { useStore } from '../store'
-import { cleanError, CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, UsageMini } from './common'
+import { cleanError, CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, ToolLabel, UsageMini } from './common'
 import { InstanceMenu } from './InstanceMenu'
 
-type SortKey = 'name' | 'status' | 'account' | 'usage' | 'lastUsed' | 'size'
+type SortKey = 'name' | 'tool' | 'status' | 'account' | 'usage' | 'lastUsed' | 'size'
 
 export function matches(i: Instance, q: string): boolean {
   if (!q) return true
   const s = q.toLowerCase()
-  return [i.name, i.command, i.account, i.org, i.config].some((v) => v?.toLowerCase().includes(s))
+  return [i.name, toolFor(i.name).label, i.account, i.org, i.config].some((v) => v?.toLowerCase().includes(s))
 }
 
 function StatCard({ label, value, hint }: { label: string; value: ReactNode; hint?: string }): ReactNode {
@@ -64,11 +68,18 @@ function StatCard({ label, value, hint }: { label: string; value: ReactNode; hin
 
 /** Account, plan and organization; or what is wrong with the login. */
 function AccountCell({ instance, login }: { instance: Instance; login: LoginStatus | undefined }): ReactNode {
-  const email = login?.email ?? instance.account
-  const loggedOut = login ? login.state === 'logged-out' : !instance.account
-  if (loggedOut || !email) {
+  const user = login?.user ?? instance.account
+  const loggedOut = login ? login.state === 'logged-out' : !instance.loggedIn
+  if (loggedOut || !user) {
     return login && login.state !== 'logged-out' ? (
-      <LoginLabel status={login} />
+      <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+        <LoginLabel status={login} />
+        {login.method && (
+          <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap>
+            {login.method}
+          </Typography>
+        )}
+      </Stack>
     ) : (
       <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
         Not logged in
@@ -79,7 +90,7 @@ function AccountCell({ instance, login }: { instance: Instance; login: LoginStat
   return (
     <>
       <Typography variant="body2" noWrap>
-        {email}
+        {user}
       </Typography>
       {login && login.state !== 'logged-in' ? (
         <LoginLabel status={login} variant="caption" />
@@ -108,7 +119,7 @@ export function CliMissing(): ReactNode {
       }
     >
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {system.cli.error ?? 'claude-instances was not found'}
+        {system.cli.error ?? 'ai-instances was not found'}
       </Typography>
       <Typography variant="body2" sx={{ mb: 1 }}>
         Install the command line tool, then reopen the app (or set its path in Settings):
@@ -117,8 +128,8 @@ export function CliMissing(): ReactNode {
         prompt={isWindows ? 'PS>' : '$'}
         command={
           isWindows
-            ? 'irm https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.ps1 | iex'
-            : 'curl -fsSL https://raw.githubusercontent.com/ribeirohugo/claude-instances/main/install.sh | sh'
+            ? 'irm https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.ps1 | iex'
+            : 'curl -fsSL https://raw.githubusercontent.com/ribeirohugo/ai-instances/main/install.sh | sh'
         }
       />
     </Alert>
@@ -128,9 +139,9 @@ export function CliMissing(): ReactNode {
 const INSTALL_DISMISSED_KEY = 'cliInstallDismissed'
 
 /**
- * Offers to install the claude-instances command with the copy bundled with
- * the app, when it is not installed yet or older. Instance commands
- * (claude-<name>) work without it; it is for using claude-instances itself
+ * Offers to install the ai-instances command with the copy bundled with
+ * the app, when it is not installed yet or older. The commands of instances
+ * work without it; it is for using ai-instances itself
  * in a terminal.
  */
 export function CliInstallBanner(): ReactNode {
@@ -172,26 +183,29 @@ export function CliInstallBanner(): ReactNode {
     >
       {action === 'update' ? (
         <>
-          Your <Mono>claude-instances</Mono> command
+          Your <Mono>ai-instances</Mono> command
           {system.cli.installed?.version ? ` (${system.cli.installed.version})` : ''} is older than this app's. Update it to use the same version in
           your terminal.
         </>
       ) : (
         <>
-          The <Mono>claude-instances</Mono> command is not installed. Install it to manage instances from your terminal too.
+          The <Mono>ai-instances</Mono> command is not installed. Install it to manage instances from your terminal too.
         </>
       )}
     </Alert>
   )
 }
 
-const MAIN_HINT = 'Your original Claude Code (claude, ~/.claude). claude-instances never renames or removes it.'
+function originalHint(name: string): string {
+  const tool = toolFor(name)
+  return `Your original ${tool.label} (${tool.id}, ~/${tool.mainDir}). ai-instances never renames or removes it.`
+}
 
-/** Marks the original Claude Code on its details page. */
-export function MainChip(): ReactNode {
+/** Marks an AI's original on its details page. */
+export function OriginalChip({ name }: { name: string }): ReactNode {
   return (
-    <Tooltip title={MAIN_HINT}>
-      <Chip size="small" icon={<LockOutlined />} label="Original claude" variant="outlined" />
+    <Tooltip title={originalHint(name)}>
+      <Chip size="small" icon={<LockOutlined />} label="Original" variant="outlined" />
     </Tooltip>
   )
 }
@@ -201,44 +215,48 @@ export function InstancesPage(): ReactNode {
     useStore()
   const [selected, setSelected] = useState<string[]>([])
   const [onlyRunning, setOnlyRunning] = useState(false)
-  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'name', dir: 'asc' })
+  const [onlyTool, setOnlyTool] = useState<ToolId | 'all'>('all')
+  const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'tool', dir: 'asc' })
 
   const isRunning = (n: string): boolean => (running[n]?.length ?? 0) > 0
 
   const rows = useMemo(() => {
-    const list = active.filter((i) => matches(i, query) && (!onlyRunning || (running[i.name]?.length ?? 0) > 0))
+    const list = active.filter((i) => matches(i, query) && (onlyTool === 'all' || i.tool === onlyTool) && (!onlyRunning || (running[i.name]?.length ?? 0) > 0))
     const val = (i: Instance): string | number => {
       switch (sort.key) {
         case 'status':
           return running[i.name]?.length ?? 0
         case 'account':
-          return login[i.name]?.email ?? i.account ?? '~'
+          return login[i.name]?.user ?? i.account ?? '~'
         case 'usage':
           return usage[i.name]?.limits[0]?.percent ?? -1
         case 'lastUsed':
           return i.lastUsed ? new Date(i.lastUsed).getTime() : 0
         case 'size':
           return i.sizeBytes
+        case 'tool':
+          return TOOL_IDS.indexOf(i.tool)
         default:
           return i.name
       }
     }
     return list.sort((a, b) => {
-      // The main Claude Code always comes first.
-      if (a.main !== b.main) return a.main ? -1 : 1
       const va = val(a)
       const vb = val(b)
       const c = typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))
-      return sort.dir === 'asc' ? c : -c
+      if (c !== 0) return sort.dir === 'asc' ? c : -c
+      // Within an AI (and among equals), its original comes first.
+      return a.main !== b.main ? (a.main ? -1 : 1) : a.name.localeCompare(b.name)
     })
-  }, [active, query, onlyRunning, running, sort, login, usage])
+  }, [active, query, onlyRunning, onlyTool, running, sort, login, usage])
+  const toolsShown = TOOLS.filter((t) => active.some((i) => i.tool === t.id))
 
-  // Only managed instances can be selected (to delete them); main cannot.
+  // Only managed instances can be selected (to delete them); originals cannot.
   const selectable = rows.filter((r) => !r.main)
   const visibleSelected = selected.filter((n) => selectable.some((r) => r.name === n))
   const allChecked = selectable.length > 0 && visibleSelected.length === selectable.length
   const runningCount = active.filter((i) => isRunning(i.name)).length
-  const loggedIn = active.filter((i) => (login[i.name] ? login[i.name].state === 'logged-in' : !!i.account)).length
+  const loggedIn = active.filter((i) => (login[i.name] ? login[i.name].state === 'logged-in' : i.loggedIn)).length
   const totalSize = active.reduce((n, i) => n + i.sizeBytes, 0)
   const loading = instances === null
 
@@ -261,7 +279,7 @@ export function InstancesPage(): ReactNode {
         title="Instances"
         subtitle={
           <>
-            Independent Claude Code instances, each with its own login, settings, MCP servers and history.{' '}
+            Independent instances of Claude Code, GitHub Copilot and Codex, each with its own login, settings and history.{' '}
             <Link component="button" variant="body2" onClick={() => void api.openExternal(`${REPO_URL}#readme`)} sx={{ verticalAlign: 'baseline' }}>
               Learn more
             </Link>
@@ -283,8 +301,8 @@ export function InstancesPage(): ReactNode {
           value={loading ? <Skeleton width={40} /> : managed.length}
           hint={`Launchers in ${tildePath(system?.binDir ?? '', system?.home)}`}
         />
-        <StatCard label="Running" value={loading ? <Skeleton width={40} /> : runningCount} hint="Detected Claude Code processes" />
-        <StatCard label="Logged in" value={loading ? <Skeleton width={40} /> : `${loggedIn} / ${active.length}`} hint="Checked with claude auth status" />
+        <StatCard label="Running" value={loading ? <Skeleton width={40} /> : runningCount} hint="Detected from their processes" />
+        <StatCard label="Logged in" value={loading ? <Skeleton width={40} /> : `${loggedIn} / ${active.length}`} hint="Checked on this computer" />
         <StatCard label="Disk usage" value={loading ? <Skeleton width={80} /> : formatSize(totalSize)} hint="Total of all config folders" />
       </Stack>
 
@@ -294,6 +312,18 @@ export function InstancesPage(): ReactNode {
           label={<Typography variant="body2">Only show running</Typography>}
           sx={{ ml: 0 }}
         />
+        {toolsShown.length > 1 && (
+          <ToggleButtonGroup exclusive size="small" value={onlyTool} onChange={(_e, v: ToolId | 'all' | null) => v && setOnlyTool(v)} aria-label="AI">
+            <ToggleButton value="all" sx={{ px: 1.5, py: 0.25 }}>
+              All
+            </ToggleButton>
+            {toolsShown.map((t) => (
+              <ToggleButton key={t.id} value={t.id} sx={{ px: 1.5, py: 0.25 }}>
+                {t.id}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        )}
         {query && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
             Filtered by “{query}” ·{' '}
@@ -336,12 +366,12 @@ export function InstancesPage(): ReactNode {
               </Button>
             }
           >
-            An instance is a separate Claude Code with its own command, e.g. <Mono>claude-work</Mono> and <Mono>claude-personal</Mono>,
-            so you can use two accounts side by side. Your original <Mono>claude</Mono> stays untouched.
+            An instance is a separate Claude Code, Copilot or Codex with its own command, e.g. <Mono>claude-work</Mono> or{' '}
+            <Mono>copilot-personal</Mono>, so you can use two accounts side by side. Your originals stay untouched.
           </EmptyState>
         ) : !loading && rows.length === 0 ? (
           <EmptyState icon={<SearchOffRounded />} title="No matching instances">
-            Nothing matches your search{onlyRunning ? ' among running instances' : ''}.
+            Nothing matches{onlyRunning ? ' among running instances' : ''}.
           </EmptyState>
         ) : (
           <TableContainer>
@@ -358,10 +388,11 @@ export function InstancesPage(): ReactNode {
                     />
                   </TableCell>
                   <TableCell>{sortHeader('name', 'Name')}</TableCell>
+                  <TableCell>{sortHeader('tool', 'AI')}</TableCell>
                   <TableCell>{sortHeader('status', 'Status')}</TableCell>
                   <TableCell>{sortHeader('account', 'Account')}</TableCell>
                   <TableCell>
-                    <Tooltip title="Plan usage, as /usage shows it. Checking it does not use tokens.">
+                    <Tooltip title="Plan usage of Claude Code, as /usage shows it. Checking it does not use tokens.">
                       <span>{sortHeader('usage', 'Usage')}</span>
                     </Tooltip>
                   </TableCell>
@@ -384,7 +415,7 @@ export function InstancesPage(): ReactNode {
                             </Box>
                           </Stack>
                         </TableCell>
-                        {[60, 160, 120, 90, 50, 100].map((w, j) => (
+                        {[110, 60, 160, 120, 90, 50, 100].map((w, j) => (
                           <TableCell key={j}>
                             <Skeleton width={w} />
                           </TableCell>
@@ -408,7 +439,7 @@ export function InstancesPage(): ReactNode {
                         >
                           <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
                             {i.main ? (
-                              <Tooltip title={MAIN_HINT}>
+                              <Tooltip title={originalHint(i.name)}>
                                 <LockOutlined fontSize="small" sx={{ display: 'block', mx: 'auto', color: 'text.disabled' }} />
                               </Tooltip>
                             ) : (
@@ -419,14 +450,19 @@ export function InstancesPage(): ReactNode {
                             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
                               <InstanceAvatar name={i.name} />
                               <Box sx={{ minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ fontWeight: 600, color: 'primary.main' }}>
+                                <Typography variant="body2" noWrap sx={{ fontWeight: 600, color: 'primary.main' }}>
                                   {i.name}
                                 </Typography>
-                                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                  <Mono>{i.command}</Mono>
-                                </Typography>
+                                {i.main && (
+                                  <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                                    Original
+                                  </Typography>
+                                )}
                               </Box>
                             </Stack>
+                          </TableCell>
+                          <TableCell>
+                            <ToolLabel name={i.name} />
                           </TableCell>
                           <TableCell>
                             <StatusLabel pids={pids} />
@@ -435,7 +471,7 @@ export function InstancesPage(): ReactNode {
                             <AccountCell instance={i} login={login[i.name]} />
                           </TableCell>
                           <TableCell sx={{ width: 190 }}>
-                            <UsageMini login={login[i.name]} usage={usage[i.name]} />
+                            <UsageMini name={i.name} login={login[i.name]} usage={usage[i.name]} />
                           </TableCell>
                           <TableCell>
                             <Tooltip title={absoluteTime(i.lastUsed)}>
@@ -461,7 +497,7 @@ export function InstancesPage(): ReactNode {
                                   <FolderOpenOutlined fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title={i.main ? 'claude-instances never removes your main Claude Code' : 'Delete'}>
+                              <Tooltip title={i.main ? 'ai-instances never removes your originals' : 'Delete'}>
                                 <span>
                                   <IconButton size="small" disabled={i.main} onClick={() => openDialog({ kind: 'delete', names: [i.name] })}>
                                     <DeleteOutlineRounded fontSize="small" />
@@ -490,15 +526,15 @@ export function InstancesPage(): ReactNode {
             </Button>
           }
         >
-          No instances yet. An instance is a separate Claude Code with its own command, e.g. <Mono>claude-work</Mono> and{' '}
-          <Mono>claude-personal</Mono>, so you can use two accounts side by side. Your main <Mono>claude</Mono> stays untouched.
+          No instances yet. An instance is a separate Claude Code, Copilot or Codex with its own command, e.g. <Mono>claude-work</Mono> or{' '}
+          <Mono>copilot-personal</Mono>, so you can use two accounts side by side. Your originals stay untouched.
         </Alert>
       )}
 
       {!loading && active.length > 0 && (
         <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled', mt: 1.5 }}>
-          Showing {rows.length} of {active.length} instance{active.length === 1 ? '' : 's'}, including your main <Mono>claude</Mono>. Running status
-          is detected from Claude Code processes: those not started with an instance's command count as main.
+          Showing {rows.length} of {active.length} instance{active.length === 1 ? '' : 's'}, including your originals. Running status is
+          detected from processes: those not started with an instance's command count as the original.
         </Typography>
       )}
     </Box>

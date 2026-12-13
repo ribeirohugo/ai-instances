@@ -1,6 +1,6 @@
 //go:build windows
 
-package claude
+package runner
 
 import (
 	"context"
@@ -9,21 +9,21 @@ import (
 	"os/exec"
 	"os/signal"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
-// Run starts claude in this console and waits for it. Ctrl+C goes to claude
+// Run starts the AI in this console and waits for it. Ctrl+C goes to the AI
 // (the whole console gets it), so it is ignored here instead of ending the
 // wait early.
-func (Claude) Run(ctx context.Context, target usecase.RunTarget, args []string) (int, error) {
-	path, err := exec.LookPath(Program)
+func (Runner) Run(ctx context.Context, target usecase.RunTarget, args []string) (int, error) {
+	path, err := exec.LookPath(target.Tool.ID)
 	if err != nil {
 		return 127, err
 	}
 	signal.Ignore(os.Interrupt)
 	defer signal.Reset(os.Interrupt)
 
-	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // running claude is the point.
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // running the AI is the point.
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	cmd.Env = environ(target)
 	err = cmd.Run()

@@ -1,31 +1,21 @@
-// Claude Code commands the app can run for an instance, e.g. `claude auth
+// Commands of each AI the app can run for an instance, e.g. `claude auth
 // logout` with the instance's config. The UI only ever sends an action's id;
 // the arguments come from this list, so no other command can be run.
 
+import { toolOf } from './names'
+import type { ToolId } from './tools'
 import type { LoginState } from './types'
 
-export const ACTION_IDS = [
-  'login',
-  'logout',
-  'auth-status',
-  'setup-token',
-  'doctor',
-  'mcp-list',
-  'plugin-list',
-  'auto-mode-config',
-  'auto-mode-reset'
-] as const
-
-export type ActionId = (typeof ACTION_IDS)[number]
+export type ActionId = string
 
 export type ActionGroup = 'Account' | 'Health' | 'Configuration'
 
-export interface ClaudeAction {
+export interface AiAction {
   id: ActionId
   group: ActionGroup
   label: string
   description: string
-  /** Arguments for claude. */
+  /** Arguments for the AI's command. */
   args: readonly string[]
   /** Interactive: opens in a terminal window instead of running in the background. */
   terminal?: boolean
@@ -41,7 +31,7 @@ export interface ClaudeAction {
   loginStates?: readonly LoginState[]
 }
 
-export const ACTIONS: readonly ClaudeAction[] = [
+const CLAUDE: readonly AiAction[] = [
   {
     id: 'login',
     group: 'Account',
@@ -122,18 +112,119 @@ export const ACTIONS: readonly ClaudeAction[] = [
   }
 ]
 
+const COPILOT: readonly AiAction[] = [
+  {
+    id: 'login',
+    group: 'Account',
+    label: 'Log in',
+    description: 'Opens a terminal to sign in with GitHub. To log out, type /logout in a session.',
+    args: ['login'],
+    terminal: true,
+    changesLogin: true
+  },
+  {
+    id: 'mcp-list',
+    group: 'Configuration',
+    label: 'List MCP servers',
+    description: "Lists this instance's MCP servers.",
+    args: ['mcp', 'list'],
+    showsOutput: true
+  },
+  {
+    id: 'plugin-list',
+    group: 'Configuration',
+    label: 'List plugins',
+    description: 'Lists the plugins installed in this instance.',
+    args: ['plugin', 'list'],
+    showsOutput: true
+  },
+  {
+    id: 'skill-list',
+    group: 'Configuration',
+    label: 'List skills',
+    description: 'Lists the skills this instance can use.',
+    args: ['skill', 'list'],
+    showsOutput: true
+  }
+]
+
+const CODEX: readonly AiAction[] = [
+  {
+    id: 'login',
+    group: 'Account',
+    label: 'Log in',
+    description: 'Opens a terminal to sign in with your browser. Replaces the current login of this instance.',
+    args: ['login'],
+    terminal: true,
+    changesLogin: true
+  },
+  {
+    id: 'logout',
+    group: 'Account',
+    label: 'Log out',
+    description: "Removes this instance's login. Its settings and history are kept.",
+    args: ['logout'],
+    confirm:
+      "Removes this instance's login from this computer. Its settings and history are kept, and you can log in again at any time. Sessions of it that are open now may stop working.",
+    done: 'Logged out',
+    changesLogin: true,
+    loginStates: ['logged-in', 'expired', 'rejected', 'unknown']
+  },
+  {
+    id: 'auth-status',
+    group: 'Account',
+    label: 'Show login details',
+    description: 'Prints how this instance is logged in.',
+    args: ['login', 'status'],
+    showsOutput: true
+  },
+  {
+    id: 'doctor',
+    group: 'Health',
+    label: 'Run doctor',
+    description: 'Checks the Codex installation, its config, login and connection.',
+    args: ['doctor'],
+    showsOutput: true
+  },
+  {
+    id: 'mcp-list',
+    group: 'Configuration',
+    label: 'List MCP servers',
+    description: "Lists this instance's MCP servers.",
+    args: ['mcp', 'list'],
+    showsOutput: true
+  },
+  {
+    id: 'plugin-list',
+    group: 'Configuration',
+    label: 'List plugins',
+    description: 'Lists the plugins installed in this instance.',
+    args: ['plugin', 'list'],
+    showsOutput: true
+  }
+]
+
+export const ACTIONS: Record<ToolId, readonly AiAction[]> = { claude: CLAUDE, copilot: COPILOT, codex: CODEX }
+
 export const ACTION_GROUPS: readonly ActionGroup[] = ['Account', 'Health', 'Configuration']
 
-export function getAction(id: unknown): ClaudeAction | undefined {
-  return ACTIONS.find((a) => a.id === id)
+/** The actions for an instance: those of its AI. */
+export function actionsFor(name: string): readonly AiAction[] {
+  const tool = toolOf(name)
+  return tool ? ACTIONS[tool.id] : []
+}
+
+/** An action of an instance's AI; undefined when that AI does not have it. */
+export function getAction(name: string, id: unknown): AiAction | undefined {
+  return actionsFor(name).find((a) => a.id === id)
 }
 
 /** Whether an action makes sense for an instance in this login state (unknown state: always). */
-export function actionAvailable(action: ClaudeAction, state: LoginState | undefined): boolean {
+export function actionAvailable(action: AiAction, state: LoginState | undefined): boolean {
   return !action.loginStates || state === undefined || action.loginStates.includes(state)
 }
 
 /** The command line an action runs, e.g. `claude-work auth logout`. */
-export function actionCommand(command: string, action: ClaudeAction): string {
+export function actionCommand(command: string, action: AiAction): string {
   return [command, ...action.args].join(' ')
 }

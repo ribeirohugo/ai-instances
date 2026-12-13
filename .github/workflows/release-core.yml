@@ -2,11 +2,11 @@ name: Release
 
 # Publishes a GitHub release when a version tag is pushed, e.g.:
 #   git tag v0.1.0 && git push origin v0.1.0
-# It holds the claude-instances binaries for Linux, macOS and Windows, the
+# It holds the ai-instances binaries for Linux, macOS and Windows, the
 # desktop app for Windows and Linux, and a signed build provenance
 # attestation for every file, so anyone can check that a download was built
 # here from this repository:
-#   gh attestation verify <file> --repo ribeirohugo/claude-instances
+#   gh attestation verify <file> --repo ribeirohugo/ai-instances
 on:
   push:
     tags: ['v*']
@@ -96,7 +96,7 @@ jobs:
       - name: Build the installers (unsigned)
         run: npm run ${{ matrix.dist }} -- --publish never
         env:
-          CLAUDE_INSTANCES_VERSION: ${{ github.ref_name }}
+          AI_INSTANCES_VERSION: ${{ github.ref_name }}
 
       - uses: actions/attest-build-provenance@v3
         with:

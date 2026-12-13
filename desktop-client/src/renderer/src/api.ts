@@ -12,4 +12,4 @@ export const isMac = api.platform === 'darwin'
 /** Path separator for paths shown to the user. */
 export const SEP = isWindows ? '\\' : '/'
 
-export const REPO_URL = 'https://github.com/ribeirohugo/claude-instances'
+export const REPO_URL = 'https://github.com/ribeirohugo/ai-instances'

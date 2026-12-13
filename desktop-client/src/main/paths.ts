@@ -1,51 +1,55 @@
-// Locations used by the claude-instances CLI, mirrored here so the app can
+// Locations used by the ai-instances CLI, mirrored here so the app can
 // find launchers and config folders without asking the CLI every time.
 
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
-import { MAIN_NAME } from '../shared/names'
+import { isOriginal, toolFor } from '../shared/names'
+import { TOOLS, type Tool } from '../shared/tools'
 
 export const isWindows = process.platform === 'win32'
 export const isMac = process.platform === 'darwin'
 
 export const home = homedir()
-export const binDir = process.env.CLAUDE_INSTANCE_BIN || join(home, '.local', 'bin')
+export const binDir = process.env.AI_INSTANCE_BIN || join(home, '.local', 'bin')
 
 /** Where the CLI keeps instance config folders, one per instance. */
-export const instancesDir = process.env.CLAUDE_INSTANCES_DIR || join(home, '.claude-instances')
+export const instancesDir = process.env.AI_INSTANCES_DIR || join(home, '.ai-instances')
 
-/** The main Claude Code's config folder: ~/.claude (childEnv() drops CLAUDE_CONFIG_DIR). */
-export const mainConfigDir = join(home, '.claude')
-
+/** Config folder of an instance, or of an AI's original (childEnv() drops the variables that move it). */
 export function configDir(name: string): string {
-  return name === MAIN_NAME ? mainConfigDir : join(instancesDir, name)
+  return isOriginal(name) ? join(home, toolFor(name).mainDir) : join(instancesDir, name)
 }
 
 /**
- * Claude Code's state file (login, last use). Without CLAUDE_CONFIG_DIR it is
- * ~/.claude.json, next to the config folder rather than in it.
+ * The files whose modified time says when an instance was last used, as the
+ * CLI reads them (core/internal/adapter/filesystem/state.go).
  */
-export function stateFile(name: string): string {
-  return name === MAIN_NAME ? join(home, '.claude.json') : join(configDir(name), '.claude.json')
+export function usedFiles(name: string): string[] {
+  const dir = configDir(name)
+  switch (toolFor(name).id) {
+    case 'claude':
+      // The original keeps its state next to its config folder, not in it.
+      return [isOriginal(name) ? join(home, '.claude.json') : join(dir, '.claude.json')]
+    case 'copilot':
+      return [join(dir, 'session-store.db'), join(dir, 'session-state')]
+    case 'codex':
+      return [join(dir, 'history.jsonl'), join(dir, 'sessions')]
+  }
 }
 
-/**
- * Environment for running claude as the given instance. For main,
- * CLAUDE_CONFIG_DIR stays unset: pointing it at ~/.claude would make Claude
- * Code look for its state file somewhere else.
- */
+/** Environment for running an AI as the given instance. An original runs with its variable unset. */
 export function instanceEnv(name: string): NodeJS.ProcessEnv {
-  return name === MAIN_NAME ? childEnv() : { ...childEnv(), CLAUDE_CONFIG_DIR: configDir(name) }
+  return isOriginal(name) ? childEnv() : { ...childEnv(), [toolFor(name).configEnv]: configDir(name) }
 }
 
-/** `claude` itself, as found on PATH, or null. */
-export function claudePath(): string | null {
+/** An AI's command, as found on PATH, or null. */
+export function toolPath(tool: Tool): string | null {
   const exts = isWindows ? ['.exe', '.cmd', '.bat'] : ['']
   for (const dir of (childEnv().PATH ?? childEnv().Path ?? '').split(delimiter)) {
     if (!dir) continue
     for (const ext of exts) {
-      const p = join(dir, 'claude' + ext)
+      const p = join(dir, tool.id + ext)
       try {
         if (statSync(p).isFile()) return p
       } catch {
@@ -56,28 +60,27 @@ export function claudePath(): string | null {
   return null
 }
 
-/**
- * What a terminal should run: claude-<name>.cmd on Windows, claude-<name>
- * elsewhere, and claude itself for main.
- */
+/** What a terminal should run: the instance's launcher, or the AI itself for an original. */
 export function launcherPath(name: string): string {
-  if (name === MAIN_NAME) {
-    const p = claudePath()
-    if (!p) throw new Error('Claude Code (claude) was not found on PATH')
+  if (isOriginal(name)) {
+    const tool = toolFor(name)
+    const p = toolPath(tool)
+    if (!p) throw new Error(`${tool.label} (${tool.id}) was not found on PATH`)
     return p
   }
-  return join(binDir, isWindows ? `claude-${name}.cmd` : `claude-${name}`)
+  return join(binDir, isWindows ? `${name}.cmd` : name)
 }
 
 /**
  * Environment for the CLI and for terminals the app opens. Drops the variables
- * that point Claude Code at one instance (the app may itself have been started
+ * that point an AI at one instance (the app may itself have been started
  * from inside an instance) and makes sure the launcher folder is on PATH: apps
  * started from a desktop shortcut do not always get the shell's PATH.
  */
 export function childEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
-  for (const key of ['CLAUDE_CONFIG_DIR', 'CLAUDE_INSTANCE', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT']) {
+  const drop = [...TOOLS.map((t) => t.configEnv), 'AI_INSTANCE', 'CLAUDE_INSTANCE', 'CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT']
+  for (const key of drop) {
     delete env[key]
   }
   const pathKey = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH'

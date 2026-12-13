@@ -40,4 +40,4 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - github.com/ribeirohugo/claude-instances/core
+        - github.com/ribeirohugo/ai-instances/core

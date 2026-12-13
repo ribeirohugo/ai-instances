@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
 func (a *App) versionCmd(s *streams) *cobra.Command {
@@ -22,7 +22,7 @@ func (a *App) versionCmd(s *streams) *cobra.Command {
 					"arch":    runtime.GOARCH,
 				})
 			}
-			s.printf("claude-instances %s\n", a.Version)
+			s.printf("ai-instances %s\n", a.Version)
 			return nil
 		},
 	}
@@ -30,38 +30,37 @@ func (a *App) versionCmd(s *streams) *cobra.Command {
 	return c
 }
 
-// selfCmd installs, updates and removes claude-instances itself. The desktop
+// selfCmd installs, updates and removes ai-instances itself. The desktop
 // app uses it to install the copy it ships with when the command is missing
 // or older, and never to replace a newer one.
 func (a *App) selfCmd(s *streams) *cobra.Command {
 	self := &cobra.Command{
 		Use:   "self",
-		Short: "Install, update or remove the claude-instances command",
-		Long: `Install, update or remove the claude-instances command itself.
+		Short: "Install, update or remove the ai-instances command",
+		Long: `Install, update or remove the ai-instances command itself.
 
 'self install' copies this program to the launcher folder (~/.local/bin),
-unless the same or a newer version is installed already. It replaces an
-older install, including the earlier sh and PowerShell scripts. Instances
-are never touched.`,
+unless the same or a newer version is installed already. Instances are never
+touched.`,
 	}
 
 	var statusJSON bool
 	status := &cobra.Command{
 		Use:   "status",
-		Short: "Show the installed claude-instances and whether it is older than this one",
+		Short: "Show the installed ai-instances and whether it is older than this one",
 		Args:  noExtraArgs(0),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			st := a.Self.Status()
 			if statusJSON {
 				return writeJSON(s, selfStatusJSON(st, a.Paths.BinDir))
 			}
-			s.printf("This program:  claude-instances %s (%s)\n", st.Current, a.Self.Executable)
+			s.printf("This program:  ai-instances %s (%s)\n", st.Current, a.Self.Executable)
 			if !st.Installed {
-				s.printf("Installed:     no (install with: claude-instances self install)\n")
+				s.printf("Installed:     no (install with: ai-instances self install)\n")
 			} else {
-				s.printf("Installed:     %s (%s, %s)\n", st.Path, orUnknown(st.Version), st.Kind)
+				s.printf("Installed:     %s (%s)\n", st.Path, orUnknown(st.Version))
 				if st.Outdated {
-					s.printf("               older than this program (update with: claude-instances self install)\n")
+					s.printf("               older than this program (update with: ai-instances self install)\n")
 				}
 			}
 			if !st.BinDirOnPath {
@@ -75,7 +74,7 @@ are never touched.`,
 	var force, installJSON bool
 	install := &cobra.Command{
 		Use:   "install",
-		Short: "Install this program as the claude-instances command",
+		Short: "Install this program as the ai-instances command",
 		Args:  noExtraArgs(0),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			res, err := a.Self.Install(force)
@@ -87,15 +86,15 @@ are never touched.`,
 			}
 			switch res.Action {
 			case usecase.Skipped:
-				s.printf("claude-instances %s is already installed at %s; nothing to do (use --force to reinstall).\n",
+				s.printf("ai-instances %s is already installed at %s; nothing to do (use --force to reinstall).\n",
 					orUnknown(res.Previous.Version), res.Path)
 			case usecase.Updated:
 				s.printf("Updated %s (%s -> %s)\n", res.Path, orUnknown(res.Previous.Version), a.Version)
 			default:
-				s.printf("Installed claude-instances %s to %s\n", a.Version, res.Path)
+				s.printf("Installed ai-instances %s to %s\n", a.Version, res.Path)
 			}
 			if !res.BinDirOnPath {
-				s.printf("\nWarning: %s is not on your PATH, so 'claude-instances' will not be found.\n", a.Paths.BinDir)
+				s.printf("\nWarning: %s is not on your PATH, so 'ai-instances' will not be found.\n", a.Paths.BinDir)
 				s.printf("Add it to PATH in your shell profile (or on Windows, your user environment variables).\n")
 			}
 			return nil
@@ -106,7 +105,7 @@ are never touched.`,
 
 	uninstall := &cobra.Command{
 		Use:   "uninstall",
-		Short: "Remove the claude-instances command (instances and their commands are kept)",
+		Short: "Remove the ai-instances command (instances and their commands are kept)",
 		Args:  noExtraArgs(0),
 		RunE: func(_ *cobra.Command, _ []string) error {
 			removed, err := a.Self.Uninstall()
@@ -117,10 +116,10 @@ are never touched.`,
 				return err
 			}
 			if len(removed) == 0 {
-				s.printf("claude-instances is not installed in %s.\n", a.Paths.BinDir)
+				s.printf("ai-instances is not installed in %s.\n", a.Paths.BinDir)
 				return nil
 			}
-			s.printf("claude-instances uninstalled. Existing claude-<name> commands still work.\n")
+			s.printf("ai-instances uninstalled. The commands of your instances still work.\n")
 			return nil
 		},
 	}
@@ -139,14 +138,13 @@ func orUnknown(v string) string {
 type installationJSON struct {
 	Path    string  `json:"path"`
 	Version *string `json:"version"`
-	Kind    string  `json:"kind"`
 }
 
 func installationOf(i *usecase.Installation) *installationJSON {
 	if i == nil {
 		return nil
 	}
-	return &installationJSON{Path: i.Path, Version: optional(i.Version), Kind: string(i.Kind)}
+	return &installationJSON{Path: i.Path, Version: optional(i.Version)}
 }
 
 // selfStatusJSON is the output of 'self status --json', which the desktop app

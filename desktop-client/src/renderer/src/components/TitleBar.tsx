@@ -49,7 +49,7 @@ export function TitleBar(): ReactNode {
     >
       <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', width: 220, flexShrink: 0 }}>
         <Logo />
-        <Typography sx={{ fontWeight: 700, fontSize: 14, letterSpacing: 0.1 }}>Claude Instances</Typography>
+        <Typography sx={{ fontWeight: 700, fontSize: 14, letterSpacing: 0.1 }}>AI Instances</Typography>
       </Stack>
 
       <Box sx={{ flex: 1, display: 'flex', justifyContent: 'center', px: 2 }}>

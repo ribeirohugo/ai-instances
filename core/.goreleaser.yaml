@@ -1,17 +1,17 @@
-# Builds the claude-instances binaries and publishes them as a GitHub release.
+# Builds the ai-instances binaries and publishes them as a GitHub release.
 # Run from this folder: goreleaser release --clean   (CI: .github/workflows/release-core.yml)
 version: 2
 
-project_name: claude-instances
+project_name: ai-instances
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: claude-instances
-    main: ./cmd/claude-instances
-    binary: claude-instances
+  - id: ai-instances
+    main: ./cmd/ai-instances
+    binary: ai-instances
     env:
       - CGO_ENABLED=0
     goos: [linux, darwin, windows]
@@ -19,13 +19,13 @@ builds:
     flags:
       - -trimpath
     ldflags:
-      - -s -w -X github.com/ribeirohugo/claude-instances/core/internal/release.Version={{ .Version }}
+      - -s -w -X github.com/ribeirohugo/ai-instances/core/internal/release.Version={{ .Version }}
 
 archives:
-  - id: claude-instances
+  - id: ai-instances
     # No version in the name, so install scripts can always download
-    # releases/latest/download/claude-instances_<os>_<arch>.<ext>.
-    name_template: "claude-instances_{{ .Os }}_{{ .Arch }}"
+    # releases/latest/download/ai-instances_<os>_<arch>.<ext>.
+    name_template: "ai-instances_{{ .Os }}_{{ .Arch }}"
     formats: [tar.gz]
     format_overrides:
       - goos: windows

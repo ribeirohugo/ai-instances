@@ -1,13 +1,15 @@
 #!/bin/sh
 # Security audit, run by CI (.github/workflows/test-and-lint.yml) and by
-# .githooks/pre-commit. This tool handles Claude Code logins, so it fails when:
+# .githooks/pre-commit. This tool handles logins of AI command line tools, so
+# it fails when:
 #
-#   1. git tracks (or has staged) a Claude Code login, state or config folder:
-#      .credentials.json, .claude.json, an instance's .claude-instance tag,
-#      anything under .claude/ or .claude-*/, an .env file or a signing key;
-#   2. a tracked file contains an Anthropic API key or OAuth token, a Claude
-#      Code access/refresh token or a private key (only file:line is printed,
-#      never the secret itself);
+#   1. git tracks (or has staged) a login, state or config folder of one:
+#      .credentials.json, .claude.json, auth.json, an instance's .ai-instance
+#      tag, anything under .claude/, .copilot/, .codex/ or .ai-instances/, an
+#      .env file or a signing key;
+#   2. a tracked file contains an Anthropic, OpenAI or GitHub key or token, an
+#      access/refresh token or a private key (only file:line is printed, never
+#      the secret itself);
 #   3. a locked npm package of the desktop app has a published high or critical
 #      security advisory (npm audit). The remaining moderate ones are reported
 #      but do not fail.
@@ -26,20 +28,20 @@ status=0
 # ---- 1. files that must never be committed ---------------------------------
 
 secret_files=$(git ls-files --cached |
-    grep -E '(^|/)(\.credentials\.json|\.claude\.json|\.claude-instance)$|(^|/)\.claude(-[^/]*)?/|(^|/)\.env(\.[^/]*)?$|\.(pfx|p12|p8|pem|key)$' |
+    grep -E '(^|/)(\.credentials\.json|\.claude\.json|auth\.json|\.ai-instance)$|(^|/)\.(claude(-[^/]*)?|copilot|codex|ai-instances)/|(^|/)\.env(\.[^/]*)?$|\.(pfx|p12|p8|pem|key)$' |
     grep -vE '(^|/)\.env\.example$')
 if [ -n "$secret_files" ]; then
-    echo "audit: Claude Code logins, config or secrets are tracked by git:" >&2
+    echo "audit: AI logins, config or secrets are tracked by git:" >&2
     printf '%s\n' "$secret_files" | sed 's/^/  /' >&2
     echo "Remove them from the index (git rm --cached <file>) and keep them ignored." >&2
     status=1
 else
-    echo "audit: no Claude Code logins, config or secret files tracked."
+    echo "audit: no AI logins, config or secret files tracked."
 fi
 
 # ---- 2. secrets inside tracked files ----------------------------------------
 
-secret_pattern='sk-ant-[a-z]+[0-9]*-[A-Za-z0-9_-]{20,}|"(accessToken|refreshToken)"[[:space:]]*:[[:space:]]*"[^"]{20,}"|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'
+secret_pattern='sk-ant-[a-z]+[0-9]*-[A-Za-z0-9_-]{20,}|sk-(proj|svcacct)-[A-Za-z0-9_-]{20,}|gh[opusr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|"(accessToken|refreshToken)"[[:space:]]*:[[:space:]]*"[^"]{20,}"|-----BEGIN ([A-Z]+ )?PRIVATE KEY-----'
 leaks=$(git grep --cached -I -n -E "$secret_pattern" -- . ':!desktop-client/package-lock.json' | cut -d: -f1,2)
 if [ -n "$leaks" ]; then
     echo "audit: possible keys or tokens found (file:line):" >&2

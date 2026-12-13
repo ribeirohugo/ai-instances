@@ -40,7 +40,7 @@ jobs:
         run: npm run typecheck
         working-directory: desktop-client
 
-      # Fails when a Claude Code login, token or key is committed, or when a
+      # Fails when a login, token or key of an AI is committed, or when a
       # locked npm package has a high or critical security advisory.
       - name: Security audit
         run: sh scripts/audit.sh
@@ -101,7 +101,7 @@ jobs:
         shell: bash
         run: |
           for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
-            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/claude-instances
+            GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o /dev/null ./cmd/ai-instances
           done
 
   test-desktop:
@@ -126,7 +126,7 @@ jobs:
       # electron-vite build (typecheck + bundle), without packaging installers.
       - run: npm run build
 
-      # The claude-instances program the app ships with.
+      # The ai-instances program the app ships with.
       - uses: actions/setup-go@v7
         with:
           # Newest patch release, for its security fixes. Keep in step with core/go.mod.

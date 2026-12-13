@@ -1,12 +1,12 @@
 # 🧑‍💻 Contributing
 
-Thanks for helping improve claude-instances! This guide covers the repository layout, local setup, the checks every change must pass, and how releases work.
+Thanks for helping improve ai-instances! This guide covers the repository layout, local setup, the checks every change must pass, and how releases work.
 
 ## Repository layout
 
 ```
-claude-instances/
-├── core/              The claude-instances CLI (Go 1.27)       → core/README.md
+ai-instances/
+├── core/              The ai-instances CLI (Go 1.27)       → core/README.md
 ├── desktop-client/    The desktop app (Electron + React + MUI)  → desktop-client/README.md
 ├── install.sh         Installer for macOS / Linux
 ├── install.ps1        Installer for Windows
@@ -28,13 +28,13 @@ claude-instances/
 | [PSScriptAnalyzer](https://github.com/PowerShell/PSScriptAnalyzer) | Linting `install.ps1` |
 
 ```sh
-git clone https://github.com/ribeirohugo/claude-instances.git
-cd claude-instances
+git clone https://github.com/ribeirohugo/ai-instances.git
+cd ai-instances
 
 # CLI
 cd core
 go test ./...
-go run ./cmd/claude-instances ls
+go run ./cmd/ai-instances ls
 
 # Desktop app
 cd ../desktop-client
@@ -44,7 +44,7 @@ npm run dev          # hot reload
 ```
 
 > [!TIP]
-> The core's end-to-end tests run the real program in a throwaway home folder with a fake `claude`, so they never touch your instances. Use them freely.
+> The core's end-to-end tests run the real program in a throwaway home folder with fake AI commands, so they never touch your instances. Use them freely.
 
 ## Checks
 
@@ -85,18 +85,19 @@ A tool that isn't installed is skipped with a warning.
 
 [`scripts/audit.sh`](scripts/audit.sh) fails when:
 
-1. git tracks a Claude Code login, state or config file (`.credentials.json`, `.claude.json`, `.claude-instance`, `.claude/`, `.claude-*/`), an `.env` file or a key file;
-2. a tracked file contains an Anthropic API key, an OAuth token or a private key (it prints only `file:line`, never the secret);
+1. git tracks a login, state or config file of an AI (`.credentials.json`, `.claude.json`, `auth.json`, `.ai-instance`, `.claude/`, `.copilot/`, `.codex/`, `.ai-instances/`), an `.env` file or a key file;
+2. a tracked file contains an Anthropic, OpenAI or GitHub key or token, or a private key (it prints only `file:line`, never the secret);
 3. a locked npm package of the desktop app has a high or critical advisory.
 
 > [!CAUTION]
-> This project handles Claude Code logins. Never commit real config folders, credentials or screenshots that show real accounts. Use demo data like `me@example.com`.
+> This project handles logins. Never commit real config folders, credentials or screenshots that show real accounts. Use demo data like `me@example.com`.
 
 ## Guidelines
 
-- **Keep the safety rules.** Only touch files with the `claude-instance-managed` marker or the `.claude-instance` tag, never modify `main`, and never copy logins. Add an end-to-end test when you change any of this.
-- **Keep the CLI the source of truth.** The desktop app runs `claude-instances` for every change. Don't reimplement CLI logic in the app.
+- **Keep the safety rules.** Only touch files with the `ai-instance-managed` marker or the `.ai-instance` tag, never modify originals, and never copy logins. Add an end-to-end test when you change any of this.
+- **Keep the CLI the source of truth.** The desktop app runs `ai-instances` for every change. Don't reimplement CLI logic in the app.
 - **Keep the JSON stable.** The app reads `ls --json`, `inspect --json` and `self status --json`. Add keys rather than renaming them.
+- **Adding an AI** takes a few places: see [How it works](docs/how-it-works.md#adding-another-ai).
 - **Respect the layers.** In `core/`, dependencies point inwards: `domain` ← `usecase` ← `adapter` / `delivery`.
 - **Update the docs** in `docs/` and the READMEs when behavior changes.
 

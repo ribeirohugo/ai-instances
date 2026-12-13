@@ -1,12 +1,12 @@
-appId: io.github.ribeirohugo.claude-instances-desktop
-productName: Claude Instances
+appId: io.github.ribeirohugo.ai-instances-desktop
+productName: AI Instances
 directories:
   buildResources: build
   output: dist
 files:
   - out/**/*
   - package.json
-# The claude-instances program (../core, built into core-bin/ by
+# The ai-instances program (../core, built into core-bin/ by
 # 'npm run build:core') ships with the app. The app uses it when the command
 # is not installed or is older, and can install it with 'self install'.
 extraResources:

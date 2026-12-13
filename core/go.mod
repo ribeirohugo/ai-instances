@@ -1,4 +1,4 @@
-module github.com/ribeirohugo/claude-instances/core
+module github.com/ribeirohugo/ai-instances/core
 
 go 1.27.0
 

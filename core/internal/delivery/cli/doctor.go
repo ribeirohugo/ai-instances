@@ -3,26 +3,24 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
 func (a *App) doctorCmd(s *streams) *cobra.Command {
 	var asJSON bool
 	c := &cobra.Command{
 		Use:   "doctor",
-		Short: "Check the setup: Claude Code, PATH, launchers, accounts, this shell",
-		Long: `Check the setup and say how to fix what is wrong: Claude Code on PATH, the
+		Short: "Check the setup: AIs, PATH, launchers, accounts, this shell",
+		Long: `Check the setup and say how to fix what is wrong: the AIs on PATH, the
 launcher folder on PATH, launchers that use the wrong config folder, instances
-logged in to the same account, and whether this shell points plain 'claude'
-at an instance. It only reads; nothing is changed.
+logged in to the same account, variables that override their logins, and
+whether this shell points a plain command at an instance. It only reads;
+nothing is changed.
 
 Exits with 1 when something stops instances from working.`,
 		Args: noExtraArgs(0),
 		RunE: func(_ *cobra.Command, _ []string) error {
-			checks := a.Instances.Doctor(usecase.DoctorInput{
-				ConfigDirEnv: a.Getenv("CLAUDE_CONFIG_DIR"),
-				InstanceEnv:  a.Getenv("CLAUDE_INSTANCE"),
-			})
+			checks := a.Instances.Doctor(usecase.DoctorInput{Getenv: a.Getenv})
 			failed := false
 			for _, c := range checks {
 				failed = failed || c.Status == usecase.CheckFail

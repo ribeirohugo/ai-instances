@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
 )
 
 // CheckStatus is the outcome of one doctor check.
@@ -30,61 +30,100 @@ type Check struct {
 
 // DoctorInput is what doctor needs from the current shell.
 type DoctorInput struct {
-	// ConfigDirEnv and InstanceEnv are this shell's CLAUDE_CONFIG_DIR and
-	// CLAUDE_INSTANCE.
-	ConfigDirEnv string
-	InstanceEnv  string
+	// Getenv reads this shell's variables.
+	Getenv func(string) string
 }
 
 // Doctor checks the setup and returns what it found, problems first in
 // the order they are worth fixing. It reads, and never changes, anything.
 func (s *Instances) Doctor(in DoctorInput) []Check {
-	var out []Check
+	names, err := s.Launchers.List()
 
-	if s.Claude.Available() {
-		out = append(out, Check{Status: CheckOK, Title: "Claude Code ('claude') is on PATH"})
-	} else {
-		out = append(out, Check{
-			Status: CheckFail,
-			Title:  "Claude Code ('claude') is not on PATH",
-			Detail: "Every instance runs the 'claude' command, so none of them can start.",
-			Fix:    "Install Claude Code (https://claude.com/claude-code), then open a new terminal.",
-		})
-	}
-
+	out := s.checkTools(names)
 	if s.BinDirOnPath == nil || s.BinDirOnPath() {
 		out = append(out, Check{Status: CheckOK, Title: s.BinDir + " is on PATH"})
 	} else {
 		out = append(out, Check{
 			Status: CheckWarn,
 			Title:  s.BinDir + " is not on PATH",
-			Detail: "Terminals will not find the claude-<name> commands.",
-			Fix:    "Add it to PATH and open a new terminal. Until then: claude-instances run <name>",
+			Detail: "Terminals will not find the commands of your instances.",
+			Fix:    "Add it to PATH and open a new terminal. Until then: ai-instances run <name>",
 		})
 	}
-
-	names, err := s.Launchers.List()
 	if err != nil {
-		out = append(out, Check{Status: CheckFail, Title: "Could not list instances", Detail: err.Error()})
-		return out
+		return append(out, Check{Status: CheckFail, Title: "Could not list instances", Detail: err.Error()})
 	}
+
 	out = append(out, s.checkInstances(names)...)
 	out = append(out, s.checkAccounts(names)...)
-	out = append(out, checkShell(in)...)
+	out = append(out, checkLoginEnvs(names, in.Getenv)...)
+	for _, t := range s.toolsInUse(names) {
+		out = append(out, checkShell(t, in.Getenv))
+	}
 
 	if orphans, err := s.Orphans(); err == nil && len(orphans) > 0 {
-		list := make([]string, len(orphans))
-		for i, n := range orphans {
-			list[i] = string(n)
-		}
 		out = append(out, Check{
 			Status: CheckInfo,
-			Title:  fmt.Sprintf("%d config folder(s) kept by 'rm': %s", len(orphans), strings.Join(list, ", ")),
-			Detail: "Restore one with 'claude-instances create <name>'.",
-			Fix:    "To delete them: claude-instances prune",
+			Title:  fmt.Sprintf("%d config folder(s) kept by 'rm': %s", len(orphans), joinNames(orphans, ", ")),
+			Detail: "Restore one with 'ai-instances create <name>'.",
+			Fix:    "To delete them: ai-instances prune",
 		})
 	}
 	return out
+}
+
+func joinNames(names []domain.Name, sep string) string {
+	list := make([]string, len(names))
+	for i, n := range names {
+		list[i] = string(n)
+	}
+	return strings.Join(list, sep)
+}
+
+// checkTools reports which AIs are installed. A missing one is a problem only
+// when it has instances, or when there is no AI at all.
+func (s *Instances) checkTools(names []domain.Name) []Check {
+	var out, missing []Check
+	for _, t := range domain.Tools {
+		path, ok := s.Runner.Find(t)
+		hasInstances := slices.ContainsFunc(names, func(n domain.Name) bool { return n.Tool() == t })
+		switch {
+		case ok && strings.Contains(path, "copilot-shim"):
+			// VS Code puts a 'copilot' on PATH that starts the real one and
+			// offers to install it when there is none.
+			out = append(out, Check{
+				Status: CheckInfo,
+				Title:  fmt.Sprintf("'%s' on PATH is VS Code's helper, not %s itself", t.ID, t.Label),
+				Detail: "It starts the real one, and offers to install it when it is missing.",
+				Fix:    fmt.Sprintf("Run '%s' once, or install it: %s", t.ID, t.InstallURL),
+			})
+		case ok:
+			out = append(out, Check{Status: CheckOK, Title: fmt.Sprintf("%s ('%s') is on PATH", t.Label, t.ID)})
+		case hasInstances:
+			out = append(out, Check{
+				Status: CheckFail,
+				Title:  fmt.Sprintf("%s ('%s') is not on PATH", t.Label, t.ID),
+				Detail: fmt.Sprintf("Its instances run the '%s' command, so none of them can start.", t.ID),
+				Fix:    fmt.Sprintf("Install %s (%s), then open a new terminal.", t.Label, t.InstallURL),
+			})
+		default:
+			missing = append(missing, Check{
+				Status: CheckInfo,
+				Title:  fmt.Sprintf("%s ('%s') is not installed", t.Label, t.ID),
+				Detail: "Only needed if you want instances of it.",
+				Fix:    t.InstallURL,
+			})
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, Check{
+			Status: CheckFail,
+			Title:  "No supported AI is on PATH",
+			Detail: "Instances run an AI you have installed, and none was found.",
+			Fix:    "Install one of these, then open a new terminal.",
+		})
+	}
+	return append(out, missing...)
 }
 
 // checkInstances reports launchers that point at the wrong folder and
@@ -97,21 +136,21 @@ func (s *Instances) checkInstances(names []domain.Name) []Check {
 			out = append(out, Check{
 				Status: CheckWarn,
 				Title:  fmt.Sprintf("%s does not use the config folder %s", p, dir),
-				Detail: "It was probably written before CLAUDE_INSTANCES_DIR changed, so it starts another folder.",
-				Fix:    fmt.Sprintf("Rewrite it: claude-instances create %s --force", n),
+				Detail: "It was probably written before AI_INSTANCES_DIR changed, so it starts another folder.",
+				Fix:    fmt.Sprintf("Rewrite it: ai-instances create %s --force", n),
 			})
 		}
 		if !s.Configs.DirExists(dir) {
 			out = append(out, Check{
 				Status: CheckWarn,
 				Title:  fmt.Sprintf("The config folder of '%s' is missing: %s", n, dir),
-				Detail: "It will start with a fresh login and no settings.",
-				Fix:    fmt.Sprintf("Recreate it: claude-instances create %s --force", n),
+				Detail: "Its login and settings are gone. It starts from nothing, or not at all (Codex wants the folder to exist).",
+				Fix:    fmt.Sprintf("Recreate it: ai-instances create %s --force", n),
 			})
 		}
 	}
 	if len(out) == 0 {
-		title := "No instances yet (create one with: claude-instances create <name>)"
+		title := "No instances yet (create one with: ai-instances create <name>)"
 		if len(names) > 0 {
 			title = fmt.Sprintf("%d instance(s), each launcher uses its own config folder", len(names))
 		}
@@ -120,50 +159,95 @@ func (s *Instances) checkInstances(names []domain.Name) []Check {
 	return out
 }
 
-// checkAccounts reports instances logged in to the same account, which is
-// usually a mistake: the reason to have two instances is two accounts.
+// checkAccounts reports instances of one AI logged in to the same account,
+// which is usually a mistake: the reason to have two instances is two
+// accounts. It also reports instances that may borrow a login.
 func (s *Instances) checkAccounts(names []domain.Name) []Check {
-	byEmail := map[string][]string{}
-	var emails []string
-	for _, n := range append([]domain.Name{domain.MainName}, names...) {
-		acct, _ := s.State.Read(s.stateFile(n))
-		if acct.Email == "" {
-			continue
-		}
-		key := strings.ToLower(acct.Email)
-		if _, seen := byEmail[key]; !seen {
-			emails = append(emails, key)
-		}
-		byEmail[key] = append(byEmail[key], string(n))
-	}
-	slices.Sort(emails)
 	var out []Check
-	for _, e := range emails {
-		if who := byEmail[e]; len(who) > 1 {
+	for _, t := range domain.Tools {
+		byUser := map[string][]domain.Name{}
+		var users []string
+		var borrowing []domain.Name
+		for _, n := range append([]domain.Name{t.MainName()}, names...) {
+			if n.Tool() != t {
+				continue
+			}
+			acct, _ := s.State.Read(n, s.configDir(n))
+			if !acct.LoggedIn && !n.IsMain() {
+				borrowing = append(borrowing, n)
+			}
+			if acct.User == "" {
+				continue
+			}
+			key := strings.ToLower(acct.User)
+			if acct.Org != "" && t.ID == "copilot" {
+				key += " on " + strings.ToLower(acct.Org) // The same name on another GitHub is another user.
+			}
+			if _, seen := byUser[key]; !seen {
+				users = append(users, key)
+			}
+			byUser[key] = append(byUser[key], n)
+		}
+		slices.Sort(users)
+		for _, u := range users {
+			if who := byUser[u]; len(who) > 1 {
+				out = append(out, Check{
+					Status: CheckWarn,
+					Title:  fmt.Sprintf("%s are logged in to the same account (%s)", joinNames(who, " and "), u),
+					Detail: "Fine if that's on purpose. Otherwise, start one of them and log in with the other account.",
+					Fix:    fmt.Sprintf("ai-instances run %s (%s)", who[len(who)-1], t.Login),
+				})
+			}
+		}
+		if t.LoginNote != "" && len(borrowing) > 0 {
 			out = append(out, Check{
-				Status: CheckWarn,
-				Title:  fmt.Sprintf("%s are logged in to the same account (%s)", strings.Join(who, " and "), e),
-				Detail: "Fine if that's on purpose. Otherwise, start one of them and run /login with the other account.",
-				Fix:    fmt.Sprintf("claude-instances run %s, then /login", who[len(who)-1]),
+				Status: CheckInfo,
+				Title:  fmt.Sprintf("No login of its own yet: %s", joinNames(borrowing, ", ")),
+				Detail: t.LoginNote,
+				Fix:    fmt.Sprintf("ai-instances run %s (%s)", borrowing[0], t.Login),
 			})
 		}
 	}
 	return out
 }
 
-// checkShell says when this shell points plain 'claude' at an instance.
-func checkShell(in DoctorInput) []Check {
-	if in.ConfigDirEnv == "" {
-		return []Check{{Status: CheckOK, Title: "Plain 'claude' in this shell uses your main ~/.claude"}}
+// checkLoginEnvs reports variables that make every instance of an AI use one
+// account. Their values are never shown.
+func checkLoginEnvs(names []domain.Name, getenv func(string) string) []Check {
+	var out []Check
+	for _, t := range domain.Tools {
+		if !slices.ContainsFunc(names, func(n domain.Name) bool { return n.Tool() == t }) {
+			continue
+		}
+		for _, env := range t.LoginEnvs {
+			if getenv(env) != "" {
+				out = append(out, Check{
+					Status: CheckWarn,
+					Title:  fmt.Sprintf("%s is set in this shell", env),
+					Detail: fmt.Sprintf("%s uses it instead of the login of each instance, so they can all end up on one account.", t.Label),
+					Fix:    "Unset it, here or in your shell profile, if you want each instance to use its own login.",
+				})
+			}
+		}
 	}
-	target := in.ConfigDirEnv
-	if in.InstanceEnv != "" {
-		target = fmt.Sprintf("instance '%s' (%s)", in.InstanceEnv, in.ConfigDirEnv)
+	return out
+}
+
+// checkShell says whether this shell points the plain command of an AI at an
+// instance.
+func checkShell(t *domain.Tool, getenv func(string) string) Check {
+	dir := getenv(t.ConfigEnv)
+	if dir == "" {
+		return Check{Status: CheckOK, Title: fmt.Sprintf("Plain '%s' in this shell uses your original ~/%s", t.ID, t.MainDir)}
 	}
-	return []Check{{
+	target := dir
+	if n := domain.Name(getenv("AI_INSTANCE")); n.Tool() == t {
+		target = fmt.Sprintf("instance '%s' (%s)", n, dir)
+	}
+	return Check{
 		Status: CheckInfo,
-		Title:  "CLAUDE_CONFIG_DIR is set in this shell, so plain 'claude' uses " + target,
-		Detail: "Launchers (claude-<name>) are not affected: each sets its own folder.",
-		Fix:    "To switch plain 'claude' back to ~/.claude: claude-instances env main",
-	}}
+		Title:  fmt.Sprintf("%s is set in this shell, so plain '%s' uses %s", t.ConfigEnv, t.ID, target),
+		Detail: "The commands of your instances are not affected: each sets its own folder.",
+		Fix:    fmt.Sprintf("To switch plain '%s' back to ~/%s: ai-instances env %s", t.ID, t.MainDir, t.ID),
+	}
 }

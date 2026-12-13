@@ -1,8 +1,8 @@
-// Builds the claude-instances Go program (../core) into core-bin/, which
+// Builds the ai-instances Go program (../core) into core-bin/, which
 // electron-builder ships with the app (see electron-builder.yml).
 //
 // Usage: node scripts/build-core.mjs [--platform win32|darwin|linux] [--arch x64|arm64]
-// Defaults to this machine. CLAUDE_INSTANCES_VERSION sets the version
+// Defaults to this machine. AI_INSTANCES_VERSION sets the version
 // (default: the development version in core/internal/release).
 
 import { execFileSync } from 'node:child_process'
@@ -28,16 +28,16 @@ if (!goos || !goarch) {
   process.exit(1)
 }
 
-const binary = goos === 'windows' ? 'claude-instances.exe' : 'claude-instances'
+const binary = goos === 'windows' ? 'ai-instances.exe' : 'ai-instances'
 const ldflags = ['-s', '-w']
-if (process.env.CLAUDE_INSTANCES_VERSION) {
-  ldflags.push(`-X github.com/ribeirohugo/claude-instances/core/internal/release.Version=${process.env.CLAUDE_INSTANCES_VERSION.replace(/^v/, '')}`)
+if (process.env.AI_INSTANCES_VERSION) {
+  ldflags.push(`-X github.com/ribeirohugo/ai-instances/core/internal/release.Version=${process.env.AI_INSTANCES_VERSION.replace(/^v/, '')}`)
 }
 
 rmSync(outDir, { recursive: true, force: true })
 mkdirSync(outDir, { recursive: true })
 try {
-  execFileSync('go', ['build', '-trimpath', `-ldflags=${ldflags.join(' ')}`, '-o', join(outDir, binary), './cmd/claude-instances'], {
+  execFileSync('go', ['build', '-trimpath', `-ldflags=${ldflags.join(' ')}`, '-o', join(outDir, binary), './cmd/ai-instances'], {
     cwd: core,
     stdio: 'inherit',
     env: { ...process.env, GOOS: goos, GOARCH: goarch, CGO_ENABLED: '0' }

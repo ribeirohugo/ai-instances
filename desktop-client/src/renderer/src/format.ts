@@ -40,14 +40,14 @@ export function nameHue(name: string): number {
 /** Quotes a CLI argument for display only. */
 export function shellArg(arg: string): string {
   // <name> style placeholders are shown as they are.
-  return /^[\w@%+=:,./-]+$/.test(arg) || /^<[\w-]+>$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`
+  return /^[\w@%+=:,./-]+$/.test(arg) || /^[a-z-]*<[\w-]+>$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`
 }
 
 export function commandLine(args: string[]): string {
-  return ['claude-instances', ...args.map(shellArg)].join(' ')
+  return ['ai-instances', ...args.map(shellArg)].join(' ')
 }
 
-/** "~/.claude-work" style paths for display. */
+/** "~/.ai-instances/claude-work" style paths for display. */
 export function tildePath(path: string, home: string | undefined): string {
   if (home && path.toLowerCase().startsWith(home.toLowerCase())) return '~' + path.slice(home.length)
   return path

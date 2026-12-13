@@ -9,7 +9,7 @@ import (
 func TestNewDefaultsAndOverrides(t *testing.T) {
 	home := filepath.Join("x", "home")
 	p := New("linux", home, func(string) string { return "" })
-	if p.BinDir != filepath.Join(home, ".local", "bin") || p.InstancesDir != filepath.Join(home, ".claude-instances") {
+	if p.BinDir != filepath.Join(home, ".local", "bin") || p.InstancesDir != filepath.Join(home, ".ai-instances") {
 		t.Fatalf("defaults: %+v", p)
 	}
 	env := map[string]string{EnvBinDir: "/b", EnvInstancesDir: "/i"}

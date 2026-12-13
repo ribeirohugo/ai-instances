@@ -56,13 +56,13 @@ describe('shellArg / commandLine', () => {
   })
 
   it('prefixes the command', () => {
-    expect(commandLine(['run', 'work', '-p', 'hello world'])).toBe('claude-instances run work -p "hello world"')
+    expect(commandLine(['run', 'work', '-p', 'hello world'])).toBe('ai-instances run work -p "hello world"')
   })
 })
 
 describe('tildePath', () => {
   it('shortens paths under home, ignoring case', () => {
-    expect(tildePath('C:\\Users\\Me\\.claude-instances\\work', 'c:\\users\\me')).toBe('~\\.claude-instances\\work')
+    expect(tildePath('C:\\Users\\Me\\.ai-instances\\work', 'c:\\users\\me')).toBe('~\\.ai-instances\\work')
     expect(tildePath('/home/me/.claude', '/home/me')).toBe('~/.claude')
     expect(tildePath('/opt/x', '/home/me')).toBe('/opt/x')
     expect(tildePath('/opt/x', undefined)).toBe('/opt/x')

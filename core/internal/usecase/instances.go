@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
 )
 
 // Instances runs the instance commands.
@@ -14,29 +15,37 @@ type Instances struct {
 	Launchers Launchers
 	Configs   Configs
 	State     State
-	Claude    Claude
-	// MainConfigDir and MainStateFile belong to the main Claude Code.
-	MainConfigDir string
-	MainStateFile string
+	Runner    Runner
+	// Home is the user's home folder, where the originals keep their config.
+	Home string
 	// BinDir is where launchers go; BinDirOnPath reports whether it is on PATH.
 	BinDir       string
 	BinDirOnPath func() bool
 }
 
 func errNoInstance(name string, all bool) error {
-	hint := "claude-instances ls"
+	hint := "ai-instances ls"
 	if all {
 		hint += " -a"
 	}
 	return domain.Errorf(domain.ErrNotFound, "no instance named '%s' (see: %s)", name, hint)
 }
 
-func errMain(action string) error {
+func errMain(t *domain.Tool, action string) error {
 	return domain.Errorf(domain.ErrMainProtected,
-		"'%s' is your main Claude Code ('claude', ~/.claude); claude-instances does not %s it", domain.MainName, action)
+		"'%s' is your original %s (~/%s); ai-instances does not %s it", t.ID, t.Label, t.MainDir, action)
 }
 
-// managed reports whether name has a launcher made by claude-instances.
+// sameTool refuses to mix AIs: their config files are not the same.
+func sameTool(a, b domain.Name, action string) error {
+	if a.Tool() == b.Tool() {
+		return nil
+	}
+	return domain.Errorf(domain.ErrOtherTool, "'%s' is for %s and '%s' for %s: an instance can only be %s within the same AI",
+		a, a.Tool().Label, b, b.Tool().Label, action)
+}
+
+// managed reports whether name has a launcher made by ai-instances.
 func (s *Instances) managed(name domain.Name) bool {
 	for _, p := range s.Launchers.Existing(name) {
 		if s.Launchers.IsManaged(p) {
@@ -58,18 +67,29 @@ func (s *Instances) instance(raw string) (domain.Name, error) {
 	return name, nil
 }
 
-func (s *Instances) stateFile(name domain.Name) string {
-	if name.IsMain() {
-		return s.MainStateFile
-	}
-	return filepath.Join(s.Configs.Dir(name), ".claude.json")
-}
-
 func (s *Instances) configDir(name domain.Name) string {
 	if name.IsMain() {
-		return s.MainConfigDir
+		return filepath.Join(s.Home, name.Tool().MainDir)
 	}
 	return s.Configs.Dir(name)
+}
+
+func (s *Instances) available(t *domain.Tool) bool {
+	_, ok := s.Runner.Find(t)
+	return ok
+}
+
+// toolsInUse are the AIs that are installed, have been used, or have one of
+// names as an instance. The others are left out of lists.
+func (s *Instances) toolsInUse(names []domain.Name) []*domain.Tool {
+	var out []*domain.Tool
+	for _, t := range domain.Tools {
+		has := slices.ContainsFunc(names, func(n domain.Name) bool { return n.Tool() == t })
+		if has || s.available(t) || s.Configs.DirExists(s.configDir(t.MainName())) {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // ---- create -----------------------------------------------------------------
@@ -77,8 +97,10 @@ func (s *Instances) configDir(name domain.Name) string {
 // CreateInput are the options of create and clone.
 type CreateInput struct {
 	Name string
-	// CopyFrom is an instance name, or main for ~/.claude; empty copies nothing.
+	// CopyFrom is an instance or an original of the same AI; empty copies nothing.
 	CopyFrom string
+	// CopyMain copies from the original of the instance's AI.
+	CopyMain bool
 	Force    bool
 	NoBadge  bool
 }
@@ -90,7 +112,8 @@ type CreateResult struct {
 	// CopiedFrom is the folder config was copied from, or "".
 	CopiedFrom string
 	Copied     []string
-	// SettingsFile and Badge are set unless the badge was turned off.
+	// SettingsFile and Badge are set unless the badge was turned off or the
+	// AI has none.
 	SettingsFile string
 	Badge        *BadgeResult
 	BinDir       string
@@ -103,23 +126,29 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	if !s.Claude.Available() {
-		return nil, domain.ErrClaudeMissing
+	tool := name.Tool()
+	if !s.available(tool) {
+		return nil, domain.Errorf(domain.ErrToolMissing, "%s is not on PATH. Install %s first: %s", tool.ID, tool.Label, tool.InstallURL)
 	}
 	if existing := s.Launchers.Existing(name); len(existing) > 0 && !in.Force {
 		if s.Launchers.IsManaged(existing[0]) {
 			return nil, domain.Errorf(domain.ErrExists, "instance '%s' already exists (use --force to rewrite its launcher)", name)
 		}
-		return nil, domain.Errorf(domain.ErrExists, "%s already exists and was not created by claude-instances (use --force to replace it)", existing[0])
+		return nil, domain.Errorf(domain.ErrExists, "%s already exists and was not created by ai-instances (use --force to replace it)", existing[0])
 	}
 
-	var src, from domain.Name
+	if in.CopyMain && in.CopyFrom == "" {
+		in.CopyFrom = tool.ID
+	}
+	var src domain.Name
 	srcDir := ""
 	if in.CopyFrom != "" {
-		if from, err = domain.ParseTarget(in.CopyFrom); err != nil {
+		if src, err = domain.ParseTarget(in.CopyFrom); err != nil {
 			return nil, err
 		}
-		src = from
+		if err := sameTool(src, name, "copied"); err != nil {
+			return nil, err
+		}
 		srcDir = s.configDir(src)
 		if !s.Configs.DirExists(srcDir) {
 			return nil, domain.Errorf(domain.ErrNotFound, "source config folder not found: %s", srcDir)
@@ -137,13 +166,13 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 		if res.Copied, err = s.Configs.Copy(srcDir, name); err != nil {
 			return res, err
 		}
-		if !src.IsMain() {
+		if tool.Badge && !src.IsMain() {
 			if err := s.Configs.MoveBadge(src, name); err != nil {
 				return res, err
 			}
 		}
 	}
-	if !in.NoBadge {
+	if tool.Badge && !in.NoBadge {
 		file, badge, err := s.Configs.AddBadge(name)
 		if err != nil {
 			return res, err
@@ -156,17 +185,22 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 
 // ---- list / inspect -------------------------------------------------------------
 
-// List returns the main Claude Code, then every instance, then (with all)
-// the config folders left behind by rm. With sizes, the size of each config
-// folder is computed too, which reads every file in them.
+// List returns, AI by AI, the original and then every instance, and after
+// them (with all) the config folders left behind by rm. With sizes, the size
+// of each config folder is computed too, which reads every file in them.
 func (s *Instances) List(all, sizes bool) ([]domain.Instance, error) {
 	names, err := s.Launchers.List()
 	if err != nil {
 		return nil, err
 	}
-	out := []domain.Instance{s.info(domain.MainName)}
-	for _, n := range names {
-		out = append(out, s.info(n))
+	var out []domain.Instance
+	for _, t := range s.toolsInUse(names) {
+		out = append(out, s.info(t.MainName()))
+		for _, n := range names {
+			if n.Tool() == t {
+				out = append(out, s.info(n))
+			}
+		}
 	}
 	if all {
 		orphans, err := s.Orphans()
@@ -185,7 +219,8 @@ func (s *Instances) List(all, sizes bool) ([]domain.Instance, error) {
 	return out, nil
 }
 
-// Names returns the instance names (and with all, the removed ones), without main.
+// Names returns the instance names (and with all, the removed ones), without
+// the originals.
 func (s *Instances) Names(all bool) ([]domain.Name, error) {
 	names, err := s.Launchers.List()
 	if err != nil || !all {
@@ -216,11 +251,12 @@ func (s *Instances) info(name domain.Name) domain.Instance {
 		i.Launchers = s.Launchers.Existing(name)
 		i.Removed = !s.managed(name)
 	}
-	i.Account, i.LastUsed = s.State.Read(s.stateFile(name))
+	i.Account, i.LastUsed = s.State.Read(name, i.ConfigDir)
 	return i
 }
 
-// Inspect returns the details of one instance, main or a removed one included.
+// Inspect returns the details of one instance, an original or a removed one
+// included.
 func (s *Instances) Inspect(raw string) (domain.Instance, error) {
 	name, err := domain.ParseTarget(raw)
 	if err != nil {
@@ -241,8 +277,8 @@ func (s *Instances) Inspect(raw string) (domain.Instance, error) {
 
 // Rename moves an instance to a new name, config folder included.
 func (s *Instances) Rename(oldRaw, newRaw string) (domain.Name, string, error) {
-	if oldRaw == domain.MainName {
-		return "", "", errMain("rename")
+	if t := domain.ToolByID(oldRaw); t != nil {
+		return "", "", errMain(t, "rename")
 	}
 	old, err := s.instance(oldRaw)
 	if err != nil {
@@ -250,6 +286,9 @@ func (s *Instances) Rename(oldRaw, newRaw string) (domain.Name, string, error) {
 	}
 	name, err := domain.ParseName(newRaw)
 	if err != nil {
+		return "", "", err
+	}
+	if err := sameTool(old, name, "renamed"); err != nil {
 		return "", "", err
 	}
 	if existing := s.Launchers.Existing(name); len(existing) > 0 {
@@ -260,7 +299,7 @@ func (s *Instances) Rename(oldRaw, newRaw string) (domain.Name, string, error) {
 	}
 	if s.Configs.Exists(old) {
 		if err := s.Configs.Move(old, name); err != nil {
-			return "", "", fmt.Errorf("could not move %s (is claude-%s still running?): %w", s.Configs.Dir(old), old, err)
+			return "", "", fmt.Errorf("could not move %s (is %s still running?): %w", s.Configs.Dir(old), old, err)
 		}
 	}
 	if err := s.Launchers.Write(name, s.Configs.Dir(name)); err != nil {
@@ -269,8 +308,10 @@ func (s *Instances) Rename(oldRaw, newRaw string) (domain.Name, string, error) {
 	if err := s.Configs.Tag(name); err != nil {
 		return "", "", err
 	}
-	if err := s.Configs.MoveBadge(old, name); err != nil {
-		return "", "", err
+	if name.Tool().Badge {
+		if err := s.Configs.MoveBadge(old, name); err != nil {
+			return "", "", err
+		}
 	}
 	if err := s.Launchers.Remove(old); err != nil {
 		return "", "", err
@@ -301,8 +342,8 @@ func (s *Instances) Remove(raws []string, purge bool, confirm Confirm) ([]Remove
 	}
 	names := make([]domain.Name, 0, len(raws))
 	for _, raw := range raws {
-		if raw == domain.MainName {
-			return nil, errMain("remove")
+		if t := domain.ToolByID(raw); t != nil {
+			return nil, errMain(t, "remove")
 		}
 		n, err := s.instance(raw)
 		if err != nil {
@@ -366,40 +407,53 @@ func (s *Instances) Prune(show func(dirs []string), confirm Confirm) ([]string, 
 
 // ---- env / run ------------------------------------------------------------------
 
-// EnvTarget is what a shell should point plain 'claude' at.
+// EnvTarget is what a shell should point the plain command of an AI at.
 type EnvTarget struct {
-	// Unset is true for main and --unset: clear the variables.
-	Unset     bool
+	// Unset lists the AIs to point back at their original. Empty for an
+	// instance.
+	Unset []*domain.Tool
+	// Name and ConfigDir are the instance to use.
 	Name      domain.Name
 	ConfigDir string
 }
 
-// Env resolves the instance 'env' prints a shell line for.
+// Env resolves what 'env' prints a shell line for: an instance, or with an
+// original's name or unset, going back to the original. Unset without a name
+// means every AI.
 func (s *Instances) Env(raw string, unset bool) (EnvTarget, error) {
-	if unset || raw == domain.MainName {
-		return EnvTarget{Unset: true}, nil
+	if unset && raw == "" {
+		return EnvTarget{Unset: domain.Tools}, nil
+	}
+	if t := domain.ToolByID(raw); t != nil {
+		return EnvTarget{Unset: []*domain.Tool{t}}, nil
 	}
 	name, err := s.instance(raw)
 	if err != nil {
 		return EnvTarget{}, err
 	}
+	if unset {
+		return EnvTarget{Unset: []*domain.Tool{name.Tool()}}, nil
+	}
 	return EnvTarget{Name: name, ConfigDir: s.Configs.Dir(name)}, nil
 }
 
-// Run starts Claude Code as an instance and returns its exit code. main runs
-// with CLAUDE_CONFIG_DIR unset: pointed at ~/.claude, Claude Code would look
-// for its state file in another place.
+// Run starts an instance and returns the AI's exit code. An original runs
+// with its config variable unset, as if it was typed in a fresh shell.
 func (s *Instances) Run(ctx context.Context, raw string, args []string) (int, error) {
 	if raw == "" {
-		return 1, errors.New("usage: claude-instances run <name> [claude args...]")
+		return 1, errors.New("usage: ai-instances run <name> [args...]")
 	}
-	target := RunTarget{}
-	if raw != domain.MainName {
+	target := RunTarget{Tool: domain.ToolByID(raw)}
+	if target.Tool == nil {
 		name, err := s.instance(raw)
 		if err != nil {
 			return 1, err
 		}
-		target = RunTarget{ConfigDir: s.Configs.Dir(name), Instance: string(name)}
+		target = RunTarget{Tool: name.Tool(), ConfigDir: s.Configs.Dir(name), Instance: string(name)}
 	}
-	return s.Claude.Run(ctx, target, args)
+	if !s.available(target.Tool) {
+		return 127, domain.Errorf(domain.ErrToolMissing, "%s is not on PATH. Install %s first: %s",
+			target.Tool.ID, target.Tool.Label, target.Tool.InstallURL)
+	}
+	return s.Runner.Run(ctx, target, args)
 }

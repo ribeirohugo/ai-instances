@@ -2,6 +2,7 @@ import TerminalRounded from '@mui/icons-material/TerminalRounded'
 import { Box, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import type { ReactNode } from 'react'
+import { TOOLS } from '../../../shared/tools'
 import { useStore } from '../store'
 import { StatusDot } from './common'
 
@@ -37,8 +38,8 @@ export function StatusBar(): ReactNode {
             {!system
               ? 'Starting…'
               : cliOk
-                ? `claude-instances ${system.cli.version}`
-                : system.cli.error ?? 'claude-instances not found'}
+                ? `ai-instances ${system.cli.version}`
+                : system.cli.error ?? 'ai-instances not found'}
           </Typography>
           {cliOk && system && (
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
@@ -48,9 +49,15 @@ export function StatusBar(): ReactNode {
         </ButtonBase>
       </Tooltip>
 
-      {system && (
-        <Typography variant="caption" sx={{ color: system.claude.found ? 'text.secondary' : 'warning.main' }}>
-          {system.claude.found ? `Claude Code ${system.claude.version}` : 'Claude Code not found on PATH'}
+      {system &&
+        TOOLS.filter((t) => system.tools[t.id]).map((t) => (
+          <Typography key={t.id} variant="caption" sx={{ color: 'text.secondary' }}>
+            {t.label} {system.tools[t.id]}
+          </Typography>
+        ))}
+      {system && !TOOLS.some((t) => system.tools[t.id]) && (
+        <Typography variant="caption" sx={{ color: 'warning.main' }}>
+          No supported AI found on PATH
         </Typography>
       )}
 

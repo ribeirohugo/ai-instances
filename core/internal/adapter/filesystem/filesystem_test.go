@@ -8,32 +8,32 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
-	"github.com/ribeirohugo/claude-instances/core/internal/platform"
-	"github.com/ribeirohugo/claude-instances/core/internal/usecase"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/platform"
+	"github.com/ribeirohugo/ai-instances/core/internal/usecase"
 )
 
 func TestCmdLauncher(t *testing.T) {
-	got := CmdLauncher("work", `C:\Users\me\.claude-instances\work`, `C:\Users\me`)
-	want := "@echo off\r\nrem claude-instance-managed\r\nrem Claude Code instance 'work'. Manage with: claude-instances\r\n" +
-		"set \"CLAUDE_CONFIG_DIR=%USERPROFILE%\\.claude-instances\\work\"\r\nset \"CLAUDE_INSTANCE=work\"\r\nclaude %*\r\n"
+	got := CmdLauncher("claude-work", `C:\Users\me\.ai-instances\claude-work`, `C:\Users\me`)
+	want := "@echo off\r\nrem ai-instance-managed\r\nrem Claude Code instance 'claude-work'. Manage with: ai-instances\r\n" +
+		"set \"CLAUDE_CONFIG_DIR=%USERPROFILE%\\.ai-instances\\claude-work\"\r\nset \"AI_INSTANCE=claude-work\"\r\nclaude %*\r\n"
 	if got != want {
 		t.Fatalf("got:\n%q\nwant:\n%q", got, want)
 	}
 	// Outside the profile folder the path is written as it is.
-	if got := CmdLauncher("work", `D:\cfg\work`, `C:\Users\me`); !strings.Contains(got, `set "CLAUDE_CONFIG_DIR=D:\cfg\work"`) {
+	if got := CmdLauncher("claude-work", `D:\cfg\claude-work`, `C:\Users\me`); !strings.Contains(got, `set "CLAUDE_CONFIG_DIR=D:\cfg\claude-work"`) {
 		t.Fatal(got)
 	}
 }
 
 func TestShLauncher(t *testing.T) {
-	got := ShLauncher("work", "/home/me/.claude-instances/work", "/home/me")
-	want := "#!/bin/sh\n# claude-instance-managed\n# Claude Code instance 'work'. Manage with: claude-instances\n" +
-		"CLAUDE_INSTANCE=work CLAUDE_CONFIG_DIR=\"$HOME/.claude-instances/work\" exec claude \"$@\"\n"
+	got := ShLauncher("claude-work", "/home/me/.ai-instances/claude-work", "/home/me")
+	want := "#!/bin/sh\n# ai-instance-managed\n# Claude Code instance 'claude-work'. Manage with: ai-instances\n" +
+		"AI_INSTANCE=claude-work CLAUDE_CONFIG_DIR=\"$HOME/.ai-instances/claude-work\" exec claude \"$@\"\n"
 	if got != want {
 		t.Fatalf("got:\n%q\nwant:\n%q", got, want)
 	}
-	if got := ShLauncher("work", "/srv/cfg/work", "/home/me"); !strings.Contains(got, `CLAUDE_CONFIG_DIR="/srv/cfg/work"`) {
+	if got := ShLauncher("claude-work", "/srv/cfg/claude-work", "/home/me"); !strings.Contains(got, `CLAUDE_CONFIG_DIR="/srv/cfg/claude-work"`) {
 		t.Fatal(got)
 	}
 }
@@ -42,22 +42,22 @@ func TestLaunchersPerOS(t *testing.T) {
 	for _, goos := range []string{"linux", "darwin", "windows"} {
 		home := t.TempDir()
 		l := Launchers{Dirs: platform.New(goos, home, func(string) string { return "" })}
-		if err := l.Write("work", filepath.Join(home, ".claude-instances", "work")); err != nil {
+		if err := l.Write("claude-work", filepath.Join(home, ".ai-instances", "claude-work")); err != nil {
 			t.Fatal(err)
 		}
 		want := 1
 		if goos == "windows" {
 			want = 2
 		}
-		if got := l.Existing("work"); len(got) != want {
+		if got := l.Existing("claude-work"); len(got) != want {
 			t.Fatalf("%s: launchers %v, want %d", goos, got, want)
 		}
 		names, err := l.List()
-		if err != nil || len(names) != 1 || names[0] != "work" {
+		if err != nil || len(names) != 1 || names[0] != "claude-work" {
 			t.Fatalf("%s: List() = %v, %v", goos, names, err)
 		}
-		if err := l.Remove("work"); err != nil || len(l.Existing("work")) != 0 {
-			t.Fatalf("%s: Remove left %v (%v)", goos, l.Existing("work"), err)
+		if err := l.Remove("claude-work"); err != nil || len(l.Existing("claude-work")) != 0 {
+			t.Fatalf("%s: Remove left %v (%v)", goos, l.Existing("claude-work"), err)
 		}
 	}
 }
@@ -69,14 +69,14 @@ func configsIn(t *testing.T) Configs {
 
 func TestAddBadgeKeepsCRLF(t *testing.T) {
 	c := configsIn(t)
-	f := filepath.Join(c.Dir("work"), "settings.json")
+	f := filepath.Join(c.Dir("claude-work"), "settings.json")
 	if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(f, []byte("{\r\n  \"model\": \"opus\"\r\n}\r\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, res, err := c.AddBadge("work")
+	_, res, err := c.AddBadge("claude-work")
 	if err != nil || res != usecase.BadgeAdded {
 		t.Fatalf("AddBadge = %v, %v", res, err)
 	}
@@ -85,21 +85,21 @@ func TestAddBadgeKeepsCRLF(t *testing.T) {
 		t.Fatalf("mixed line endings: %q", data)
 	}
 	// A second time there is nothing left to add.
-	if _, res, _ := c.AddBadge("work"); res != usecase.BadgeKept {
+	if _, res, _ := c.AddBadge("claude-work"); res != usecase.BadgeKept {
 		t.Fatalf("second AddBadge = %v", res)
 	}
 }
 
 func TestMoveBadge(t *testing.T) {
 	c := configsIn(t)
-	if _, _, err := c.AddBadge("new"); err != nil {
+	if _, _, err := c.AddBadge("claude-new"); err != nil {
 		t.Fatal(err)
 	}
-	f := filepath.Join(c.Dir("new"), "settings.json")
+	f := filepath.Join(c.Dir("claude-new"), "settings.json")
 	data, _ := os.ReadFile(f)
-	// Pretend it was written for "old".
-	_ = os.WriteFile(f, []byte(strings.ReplaceAll(string(data), "new", "old")), 0o600)
-	if err := c.MoveBadge("old", "new"); err != nil {
+	// Pretend it was written for "claude-old".
+	_ = os.WriteFile(f, []byte(strings.ReplaceAll(string(data), "claude-new", "claude-old")), 0o600)
+	if err := c.MoveBadge("claude-old", "claude-new"); err != nil {
 		t.Fatal(err)
 	}
 	data, _ = os.ReadFile(f)
@@ -110,7 +110,7 @@ func TestMoveBadge(t *testing.T) {
 
 func TestTaggedSkipsForeignFolders(t *testing.T) {
 	c := configsIn(t)
-	if err := c.Tag("work"); err != nil {
+	if err := c.Tag("claude-work"); err != nil {
 		t.Fatal(err)
 	}
 	for _, d := range []string{"not-ours", ".hidden", "Upper"} {
@@ -118,19 +118,33 @@ func TestTaggedSkipsForeignFolders(t *testing.T) {
 	}
 	_ = os.WriteFile(filepath.Join(c.Dirs.InstancesDir, "Upper", TagFile), []byte("x"), 0o600)
 	got, err := c.Tagged()
-	if err != nil || len(got) != 1 || got[0] != domain.Name("work") {
+	if err != nil || len(got) != 1 || got[0] != domain.Name("claude-work") {
 		t.Fatalf("Tagged() = %v, %v", got, err)
 	}
 }
 
 func TestStateRead(t *testing.T) {
-	f := filepath.Join(t.TempDir(), ".claude.json")
-	if acct, used := (State{}).Read(f); acct.Email != "" || !used.IsZero() {
-		t.Fatal("missing file should give nothing")
+	home := t.TempDir()
+	if acct, used := (State{}).Read("claude", filepath.Join(home, ".claude")); acct.User != "" || acct.LoggedIn || !used.IsZero() {
+		t.Fatal("missing files should give nothing")
 	}
-	_ = os.WriteFile(f, []byte(`{"oauthAccount": {"emailAddress" : "a@b.c", "organizationName":"Org"}}`), 0o600)
-	acct, used := (State{}).Read(f)
-	if acct.Email != "a@b.c" || acct.Org != "Org" || time.Since(used) > time.Minute {
+	// The original keeps its state next to ~/.claude, an instance in its folder.
+	text := []byte(`{"oauthAccount": {"emailAddress" : "a@b.c", "organizationName":"Org"}}`)
+	_ = os.WriteFile(filepath.Join(home, ".claude.json"), text, 0o600)
+	acct, used := (State{}).Read("claude", filepath.Join(home, ".claude"))
+	if acct != (domain.Account{LoggedIn: true, User: "a@b.c", Org: "Org"}) || time.Since(used) > time.Minute {
+		t.Fatalf("Read(claude) = %+v, %v", acct, used)
+	}
+	if acct, _ := (State{}).Read("claude-work", home); acct.User != "a@b.c" {
+		t.Fatalf("Read(claude-work) = %+v", acct)
+	}
+}
+
+func TestStateReadCopilotOldFormat(t *testing.T) {
+	dir := t.TempDir()
+	_ = os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"last_logged_in_user": {"host": "https://github.com", "login": "octocat"}}`), 0o600)
+	acct, used := (State{}).Read("copilot-work", dir)
+	if acct != (domain.Account{LoggedIn: true, User: "octocat"}) || !used.IsZero() {
 		t.Fatalf("Read = %+v, %v", acct, used)
 	}
 }
@@ -138,31 +152,31 @@ func TestStateRead(t *testing.T) {
 func TestMisdirected(t *testing.T) {
 	home := t.TempDir()
 	l := Launchers{Dirs: platform.New(runtime.GOOS, home, func(string) string { return "" })}
-	dir := filepath.Join(home, ".claude-instances", "work")
-	if err := l.Write("work", dir); err != nil {
+	dir := filepath.Join(home, ".ai-instances", "claude-work")
+	if err := l.Write("claude-work", dir); err != nil {
 		t.Fatal(err)
 	}
-	if got := l.Misdirected("work", dir); len(got) != 0 {
+	if got := l.Misdirected("claude-work", dir); len(got) != 0 {
 		t.Fatalf("fresh launchers reported as misdirected: %v", got)
 	}
-	if got := l.Misdirected("work", filepath.Join(home, "elsewhere", "work")); len(got) != len(l.Existing("work")) {
+	if got := l.Misdirected("claude-work", filepath.Join(home, "elsewhere", "claude-work")); len(got) != len(l.Existing("claude-work")) {
 		t.Fatalf("Misdirected = %v, want every launcher", got)
 	}
 	// A launcher without the folder in it (an older format) is not reported.
-	for _, p := range l.Existing("work") {
-		if err := os.WriteFile(p, []byte("#!/bin/sh\n# claude-instance-managed\nexec claude \"$@\"\n"), 0o600); err != nil {
+	for _, p := range l.Existing("claude-work") {
+		if err := os.WriteFile(p, []byte("#!/bin/sh\n# ai-instance-managed\nexec claude \"$@\"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := l.Misdirected("work", filepath.Join(home, "elsewhere", "work")); len(got) != 0 {
+	if got := l.Misdirected("claude-work", filepath.Join(home, "elsewhere", "claude-work")); len(got) != 0 {
 		t.Fatalf("old-format launchers reported: %v", got)
 	}
 }
 
 func TestLauncherTargetGitBashPath(t *testing.T) {
 	l := Launchers{Dirs: platform.New("windows", `C:\Users\me`, func(string) string { return "" })}
-	got, ok := l.launcherTarget(`CLAUDE_CONFIG_DIR="/c/Users/me/.claude-instances/work" exec claude`, false)
-	if !ok || got != "c:/Users/me/.claude-instances/work" {
+	got, ok := l.launcherTarget("CLAUDE_CONFIG_DIR", `CLAUDE_CONFIG_DIR="/c/Users/me/.ai-instances/claude-work" exec claude`, false)
+	if !ok || got != "c:/Users/me/.ai-instances/claude-work" {
 		t.Fatalf("launcherTarget = %q, %v", got, ok)
 	}
 }

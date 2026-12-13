@@ -3,6 +3,8 @@ import { Avatar, Box, IconButton, LinearProgress, Skeleton, Stack, Tooltip, Typo
 import { alpha, useTheme } from '@mui/material/styles'
 import type { ReactNode } from 'react'
 import type { LoginState, LoginStatus, PlanUsage, UsageLimit } from '../../../shared/types'
+import { labelOf, toolFor } from '../../../shared/names'
+import type { ToolId } from '../../../shared/tools'
 import { nameHue, untilTime } from '../format'
 import { useStore } from '../store'
 import { MONO } from '../theme'
@@ -15,7 +17,7 @@ export function Logo({ size = 24 }: { size?: number }): ReactNode {
       <rect x="10" y="2" width="20" height="20" rx="5" fill={c} opacity="0.35" />
       <rect x="6" y="6" width="20" height="20" rx="5" fill={c} opacity="0.6" />
       <rect x="2" y="10" width="20" height="20" rx="5" fill={c} />
-      <path d="M8 16.5l3.5 3.5L8 23.5M13.5 23.5h4" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.5 24l3.5-8 3.5 8M7.8 21.5h4.4M17.5 16v8" stroke="#fff" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
 }
@@ -28,8 +30,29 @@ export function InstanceAvatar({ name, removed, size = 32 }: { name: string; rem
   const fg = removed ? theme.palette.text.secondary : `hsl(${hue} 70% ${dark ? 80 : 32}%)`
   return (
     <Avatar variant="rounded" sx={{ width: size, height: size, bgcolor: bg, color: fg, fontSize: size * 0.45, fontWeight: 700 }}>
-      {name.slice(0, 1).toUpperCase()}
+      {labelOf(name).slice(0, 1).toUpperCase()}
     </Avatar>
+  )
+}
+
+const TOOL_COLORS: Record<ToolId, { light: string; dark: string }> = {
+  claude: { light: '#b4552d', dark: '#e8956f' },
+  copilot: { light: '#6b3fd4', dark: '#b79cff' },
+  codex: { light: '#0b7a5e', dark: '#4fd1ab' }
+}
+
+/** Which AI an instance is for. */
+export function ToolLabel({ name }: { name: string }): ReactNode {
+  const theme = useTheme()
+  const tool = toolFor(name)
+  const color = TOOL_COLORS[tool.id][theme.palette.mode]
+  return (
+    <Box
+      component="span"
+      sx={{ px: 1, py: 0.25, borderRadius: 1, fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap', color, bgcolor: alpha(color, 0.12) }}
+    >
+      {tool.label}
+    </Box>
   )
 }
 
@@ -54,7 +77,7 @@ export function StatusLabel({ pids, removed }: { pids: number[] | undefined; rem
   const running = !!pids && pids.length > 0
   const label = removed ? 'Removed' : running ? (pids.length > 1 ? `Running (${pids.length})` : 'Running') : 'Idle'
   return (
-    <Tooltip title={running ? `Claude Code process${pids.length > 1 ? 'es' : ''}: ${pids.join(', ')}` : ''}>
+    <Tooltip title={running ? `Process${pids.length > 1 ? 'es' : ''}: ${pids.join(', ')}` : ''}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', whiteSpace: 'nowrap' }}>
         <StatusDot running={running} />
         <Typography variant="body2" sx={{ color: running ? 'success.main' : 'text.secondary', fontWeight: running ? 600 : 400 }}>
@@ -281,7 +304,7 @@ export function UsageMeter({ limit }: { limit: UsageLimit }): ReactNode {
 }
 
 /** Compact usage for the instances table: up to two small bars. */
-export function UsageMini({ login, usage }: { login: LoginStatus | undefined; usage: PlanUsage | undefined }): ReactNode {
+export function UsageMini({ name, login, usage }: { name: string; login: LoginStatus | undefined; usage: PlanUsage | undefined }): ReactNode {
   const dash = (hint: string): ReactNode => (
     <Tooltip title={hint}>
       <Typography variant="body2" component="span" sx={{ color: 'text.disabled' }}>
@@ -289,6 +312,8 @@ export function UsageMini({ login, usage }: { login: LoginStatus | undefined; us
       </Typography>
     </Tooltip>
   )
+  const tool = toolFor(name)
+  if (!tool.usage) return dash(tool.usageHelp)
   if (!login) return <Skeleton width={110} />
   if (login.state !== 'logged-in') return dash(login.state === 'rejected' ? 'The server rejected this login' : 'Not logged in')
   if (!usage) return <Skeleton width={110} />

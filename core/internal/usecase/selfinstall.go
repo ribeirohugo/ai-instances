@@ -1,44 +1,31 @@
 package usecase
 
 import (
-	"github.com/ribeirohugo/claude-instances/core/internal/domain"
+	"github.com/ribeirohugo/ai-instances/core/internal/domain"
 )
 
-// InstallKind is how an installed claude-instances is made.
-type InstallKind string
-
-// Kinds of installation.
-const (
-	// KindBinary is this Go program.
-	KindBinary InstallKind = "binary"
-	// KindScript is the earlier sh or PowerShell script.
-	KindScript InstallKind = "script"
-)
-
-// Installation is a claude-instances command found in the bin folder.
+// Installation is a ai-instances command found in the bin folder.
 type Installation struct {
 	Path string
 	// Version is "" when it could not be read.
 	Version string
-	Kind    InstallKind
 }
 
-// Installer puts the claude-instances command in the bin folder.
+// Installer puts the ai-instances command in the bin folder.
 type Installer interface {
-	// Find returns the claude-instances installed in the bin folder, if any.
+	// Find returns the ai-instances installed in the bin folder, if any.
 	Find() (Installation, bool)
 	// Install copies the program at src into the bin folder as
-	// claude-instances, with the claude-instance alias, and removes the
-	// wrappers of a script installation. It returns the installed path.
+	// ai-instances, with the ai-instance alias. It returns the installed path.
 	Install(src string) (string, error)
-	// Uninstall removes claude-instances and its aliases from the bin folder
+	// Uninstall removes ai-instances and its aliases from the bin folder
 	// and returns what it removed. Instances are left alone.
 	Uninstall() ([]string, error)
 	// SameFile reports whether two paths are the same file.
 	SameFile(a, b string) bool
 }
 
-// SelfInstall installs this program as the claude-instances command. The
+// SelfInstall installs this program as the ai-instances command. The
 // desktop app runs the copy it ships with through it, so the command is only
 // installed or updated when needed and never downgraded.
 type SelfInstall struct {
@@ -52,7 +39,7 @@ type SelfInstall struct {
 
 // InstallStatus describes the installed command next to the running one.
 type InstallStatus struct {
-	// Installed is false when the bin folder has no claude-instances.
+	// Installed is false when the bin folder has no ai-instances.
 	Installed bool
 	Installation
 	// Current is the version of the running program.
@@ -73,7 +60,7 @@ func (s *SelfInstall) Status() InstallStatus {
 	}
 	st.Installed, st.Installation = true, inst
 	st.Self = s.Installer.SameFile(inst.Path, s.Executable)
-	st.Outdated = !st.Self && (inst.Kind == KindScript || domain.CompareVersions(inst.Version, s.Version) < 0)
+	st.Outdated = !st.Self && domain.CompareVersions(inst.Version, s.Version) < 0
 	return st
 }
 
@@ -120,7 +107,7 @@ func (s *SelfInstall) Install(force bool) (InstallResult, error) {
 	return res, nil
 }
 
-// Uninstall removes the claude-instances command.
+// Uninstall removes the ai-instances command.
 func (s *SelfInstall) Uninstall() ([]string, error) {
 	return s.Installer.Uninstall()
 }
