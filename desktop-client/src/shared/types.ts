@@ -73,7 +73,11 @@ export interface PlanUsage {
   error: string | null
   /** True when the server refused the login. */
   rejected: boolean
+  /** The check failed for a reason that may be gone soon (offline, expired access token): try again before long. */
+  retry: boolean
   checkedAt: number
+  /** When the numbers were read; null when there are none. */
+  measuredAt: number | null
 }
 
 /** Instance name -> process ids of its AI's processes. */

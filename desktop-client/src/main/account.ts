@@ -27,7 +27,7 @@ import { keepLastUsed } from './lastUsed'
 import { configDir, instanceEnv, isMac, isWindows, usedFiles } from './paths'
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
-/** Server checks closer together than this return the last answer. */
+/** Checks closer together than this return the server's last answer. */
 const USAGE_MIN_INTERVAL_MS = 15_000
 
 // ---- running an AI -------------------------------------------------------------
@@ -104,8 +104,16 @@ function exists(path: string): Promise<boolean> {
   )
 }
 
-/** Login state of one instance. */
-export function checkLogin(cli: Cli, name: string): Promise<LoginStatus> {
+/** Login state of one instance. Never throws: one that cannot be checked must not hide the others. */
+export async function checkLogin(cli: Cli, name: string): Promise<LoginStatus> {
+  try {
+    return await checkTool(cli, name)
+  } catch (err) {
+    return loginStatus('unknown', { error: `The login could not be checked: ${(err as Error).message}` })
+  }
+}
+
+function checkTool(cli: Cli, name: string): Promise<LoginStatus> {
   switch (toolFor(name).id) {
     case 'claude':
       return checkClaude(name)
@@ -229,7 +237,7 @@ function parseUsage(j: Record<string, unknown>): Pick<PlanUsage, 'limits' | 'ext
 }
 
 function usageResult(fields: Partial<PlanUsage>): PlanUsage {
-  return { limits: [], extraUsage: null, error: null, rejected: false, checkedAt: Date.now(), ...fields }
+  return { limits: [], extraUsage: null, error: null, rejected: false, retry: false, checkedAt: Date.now(), measuredAt: null, ...fields }
 }
 
 async function request(token: string): Promise<{ status: number; body: unknown }> {
@@ -254,9 +262,9 @@ async function fetchUsage(name: string): Promise<PlanUsage> {
   }
   const dir = configDir(name)
   let token = await readToken(dir)
-  if (!token) return usageResult({ error: 'No Claude subscription login in this instance.' })
+  if (!token) return usageResult({ retry: true, error: 'No Claude subscription login in this instance.' })
   if (token.expiresAt !== null && token.expiresAt < Date.now() + 60_000) {
-    return usageResult({ error: 'The access token expired. Claude Code renews it the next time this instance runs.' })
+    return usageResult({ retry: true, error: 'The access token expired. Claude Code renews it the next time this instance runs.' })
   }
   try {
     let r = await request(token.accessToken)
@@ -272,12 +280,12 @@ async function fetchUsage(name: string): Promise<PlanUsage> {
     if (r.status === 403) return usageResult({ error: 'This login is not allowed to read plan usage.' })
     if (r.status === 429) return usageResult({ error: 'Too many requests. Try again in a minute.' })
     if (r.status < 200 || r.status >= 300 || !r.body || typeof r.body !== 'object') {
-      return usageResult({ error: `Usage is unavailable right now (HTTP ${r.status}).` })
+      return usageResult({ retry: true, error: `Usage is unavailable right now (HTTP ${r.status}).` })
     }
-    return usageResult(parseUsage(r.body as Record<string, unknown>))
+    return usageResult({ ...parseUsage(r.body as Record<string, unknown>), measuredAt: Date.now() })
   } catch (err) {
     const e = err as Error
-    return usageResult({ error: e.name === 'TimeoutError' ? 'The usage request timed out.' : `Could not reach Anthropic: ${e.message}` })
+    return usageResult({ retry: true, error: e.name === 'TimeoutError' ? 'The usage request timed out.' : `Could not reach Anthropic: ${e.message}` })
   }
 }
 
@@ -289,7 +297,11 @@ export function usageOff(): PlanUsage {
 const usageCache = new Map<string, PlanUsage>()
 const usageInFlight = new Map<string, Promise<PlanUsage>>()
 
-/** Plan usage of one instance. Answers from a short cache when asked again quickly. */
+/**
+ * Plan usage of one instance. Answers from a short cache when asked again
+ * quickly, except after a passing failure: once the network is back, the next
+ * check has to go through.
+ */
 export function checkUsage(name: string): Promise<PlanUsage> {
   const cached = usageCache.get(name)
   if (cached && Date.now() - cached.checkedAt < USAGE_MIN_INTERVAL_MS) return Promise.resolve(cached)
@@ -297,7 +309,8 @@ export function checkUsage(name: string): Promise<PlanUsage> {
   if (pending) return pending
   const p = fetchUsage(name)
     .then((u) => {
-      usageCache.set(name, u)
+      if (u.retry) usageCache.delete(name)
+      else usageCache.set(name, u)
       return u
     })
     .finally(() => usageInFlight.delete(name))

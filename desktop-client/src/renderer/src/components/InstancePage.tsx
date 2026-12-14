@@ -31,7 +31,8 @@ import { api, isWindows } from '../api'
 import { absoluteTime, cleanError, formatSize, planLabel, relativeTime } from '../format'
 import { useStore, type InstanceTab } from '../store'
 import { MONO } from '../theme'
-import { CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, ToolLabel, UsageMeter } from './common'
+import { isOutdated } from '../usage'
+import { CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, ToolLabel, UsageMeter, measuredTime } from './common'
 import { ConfigEditor } from './ConfigEditor'
 import { InstanceMenu } from './InstanceMenu'
 import { OriginalChip } from './InstancesPage'
@@ -85,13 +86,13 @@ function UsageSection({ name }: { name: string }): ReactNode {
     )
   } else if (!status || (status.state === 'logged-in' && !u)) body = loading
   else if (status.state === 'rejected') body = <Alert severity="error">The server rejected this login. Open the instance and log in again.</Alert>
-  else if (status.state !== 'logged-in') {
+  else if (status.state !== 'logged-in' && !(status.state === 'unknown' && u?.limits.length)) {
     body = (
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         {status.state === 'unknown' ? (status.error ?? 'The login could not be checked.') : 'Log in to this instance to see its plan usage.'}
       </Typography>
     )
-  } else if (u.error) body = <Alert severity="info">{u.error}</Alert>
+  } else if (u.error && u.limits.length === 0) body = <Alert severity="info">{u.error}</Alert>
   else if (u.limits.length === 0) {
     body = (
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -101,8 +102,13 @@ function UsageSection({ name }: { name: string }): ReactNode {
   } else {
     body = (
       <Stack spacing={2}>
+        {isOutdated(u) && (
+          <Alert severity="warning">
+            These numbers are from {measuredTime(u)}. {u.error}
+          </Alert>
+        )}
         {u.limits.map((l) => (
-          <UsageMeter key={l.kind} limit={l} />
+          <UsageMeter key={l.kind} limit={l} outdated={isOutdated(u)} />
         ))}
         {u.extraUsage && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
@@ -133,7 +139,7 @@ function UsageSection({ name }: { name: string }): ReactNode {
     >
       {body}
       <Typography variant="caption" sx={{ color: 'text.disabled', display: 'block', mt: 2 }}>
-        {u && status?.state === 'logged-in' ? `Checked ${relativeTime(new Date(u.checkedAt).toISOString()).toLowerCase()}. ` : ''}
+        {u && status?.state === 'logged-in' ? `Last checked ${relativeTime(new Date(u.checkedAt).toISOString()).toLowerCase()}. ` : ''}
         Checking the login and usage does not use tokens.
       </Typography>
     </Section>

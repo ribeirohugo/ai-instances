@@ -86,7 +86,7 @@ The home page shows every instance, AI by AI, with your originals:
 - **AI** it is for. Filter by one with the buttons above the table.
 - **Status:** running or idle, with the number of processes.
 - **Account** and **login state**: email, plan and organization for Claude Code, the GitHub user for Copilot, and the kind of login for Codex.
-- **Plan usage**, for Claude Code only: the session and weekly limits `/usage` shows, with reset times.
+- **Plan usage**, for Claude Code only: the session and weekly limits `/usage` shows, with reset times. Numbers the app could not update are marked **Outdated**, with their age.
 - **Last used** and **size on disk**.
 
 Search with <kbd>Ctrl</kbd>+<kbd>K</kbd>, sort by any column, show only running instances, or select several rows to delete them together. The **Removed** page lists config folders kept by `rm`, with **Restore** and **Prune**.
@@ -147,13 +147,14 @@ Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `ai-instances` com
 Neither check sends a prompt, so **neither uses tokens**. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
 
 - **When the login is checked:** when the list loads or refreshes (including when the window regains focus), every minute for running instances, and right after a session ends, since that is where `/login` and `/logout` happen.
-- **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes, after a session ends, and on **Recheck**. At most once every 15 seconds per instance.
+- **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes (looked at every minute while the window is visible), when a limit resets, after a session ends, on **Recheck**, and for all of them with the list's **Refresh** button. An answer of the server is reused for 15 seconds.
+- **When a check fails:** the last numbers stay, marked **Outdated** with their age and the reason. The app tries again every minute, and as soon as the network is back. A limit that was reset since then shows **reset** instead of its old percentage. Without earlier numbers it shows **Unavailable**.
 - **"Rejected by the server":** a `401` from the usage endpoint means the login was revoked (for example after signing out of all devices on claude.ai), which the local check can't see.
-- **"Access token expired":** the app never renews tokens itself. Claude Code rotates them, and renewing from outside could log out a running session. An instance unused for about 8 hours shows this until it runs again.
+- **"Access token expired":** the app never renews tokens itself. Claude Code rotates them, and renewing from outside could log out a running session. An instance unused for about 8 hours keeps its last numbers, marked as outdated for this reason, until it runs again.
 - An instance that was never started is reported as not logged in **without running anything**, because running `claude` would create its state file and make it look used. The checks also preserve the instance's "last used" time.
 
 > [!NOTE]
-> The usage endpoint is not a documented API and may change. If it does, the app shows "usage unavailable" and everything else keeps working.
+> The usage endpoint is not a documented API and may change. If it does, the app shows usage as outdated or unavailable, and everything else keeps working.
 
 ## Running status
 
@@ -202,7 +203,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 - **Check for updates** asks `api.github.com` for the latest release. It sends no login, and nothing about your instances. Downloads come from GitHub too.
 - **Check plan usage** reads the OAuth token from a Claude Code instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
 - Both settings are enforced in the app's main process: with plan usage off, no token is read and nothing is sent.
-- App preferences are stored in Electron's user data folder.
+- App preferences are stored in Electron's user data folder. So are the last plan usage numbers of each instance, with the account they belong to (never a token). Turning off **Check plan usage** deletes them.
 
 ## Platform notes
 

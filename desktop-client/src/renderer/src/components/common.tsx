@@ -2,12 +2,13 @@ import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded'
 import { Avatar, Box, IconButton, LinearProgress, Skeleton, Stack, Tooltip, Typography, type SxProps, type Theme } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
 import type { ReactNode } from 'react'
-import type { LoginState, LoginStatus, PlanUsage, UsageLimit } from '../../../shared/types'
+import type { LoginState, LoginStatus, UsageLimit } from '../../../shared/types'
 import { labelOf, toolFor } from '../../../shared/names'
 import type { ToolId } from '../../../shared/tools'
-import { nameHue, untilTime } from '../format'
+import { nameHue, relativeTime, untilTime } from '../format'
 import { useStore } from '../store'
 import { MONO } from '../theme'
+import { hasReset, isOutdated, type KnownUsage } from '../usage'
 
 export function Logo({ size = 24 }: { size?: number }): ReactNode {
   const theme = useTheme()
@@ -263,31 +264,39 @@ function resetText(limit: UsageLimit): string {
   const when = sameDay
     ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     : at.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-  return `Resets ${untilTime(limit.resetsAt)} (${when})`
+  return hasReset(limit) ? `Was reset ${when}` : `Resets ${untilTime(limit.resetsAt)} (${when})`
 }
 
 function pct(n: number): string {
   return `${Math.round(n)}%`
 }
 
+/** When the numbers were read, e.g. "3 hours ago". */
+export function measuredTime(usage: KnownUsage): string {
+  return relativeTime(new Date(usage.measuredAt ?? usage.checkedAt).toISOString()).toLowerCase()
+}
+
 /** A usage limit with its bar, percentage and reset time (instance page). */
-export function UsageMeter({ limit }: { limit: UsageLimit }): ReactNode {
+export function UsageMeter({ limit, outdated }: { limit: UsageLimit; outdated: boolean }): ReactNode {
+  // Reset since it was read: the percentage is no longer true.
+  const reset = hasReset(limit)
+  const used = reset ? 'Reset since the last check' : `${pct(limit.percent)} used`
   return (
-    <Box>
+    <Box sx={{ opacity: outdated ? 0.6 : 1 }}>
       <Stack direction="row" sx={{ alignItems: 'baseline', mb: 0.5 }}>
         <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
           {limit.label}
         </Typography>
-        <Typography variant="body2" sx={{ fontWeight: 600, color: `${usageColor(limit)}.main` }}>
-          {pct(limit.percent)} used
+        <Typography variant="body2" sx={{ fontWeight: 600, color: reset ? 'text.secondary' : `${usageColor(limit)}.main` }}>
+          {used}
         </Typography>
       </Stack>
       <LinearProgress
         variant="determinate"
-        value={Math.min(100, Math.max(0, limit.percent))}
+        value={reset ? 0 : Math.min(100, Math.max(0, limit.percent))}
         color={usageColor(limit)}
         sx={{ height: 8, borderRadius: 4 }}
-        aria-label={`${limit.label}: ${pct(limit.percent)} used`}
+        aria-label={`${limit.label}: ${used}`}
       />
       {limit.resetsAt && (
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
@@ -298,8 +307,12 @@ export function UsageMeter({ limit }: { limit: UsageLimit }): ReactNode {
   )
 }
 
-/** Compact usage for the instances table: up to two small bars. */
-export function UsageMini({ name, login, usage }: { name: string; login: LoginStatus | undefined; usage: PlanUsage | undefined }): ReactNode {
+/**
+ * Compact usage for the instances table: up to two small bars. Numbers that are
+ * not current say how old they are, and the hint says why.
+ */
+export function UsageMini({ name, login, usage }: { name: string; login: LoginStatus | undefined; usage: KnownUsage | undefined }): ReactNode {
+  const { settings } = useStore()
   const dash = (hint: string): ReactNode => (
     <Tooltip title={hint}>
       <Typography variant="body2" component="span" sx={{ color: 'text.disabled' }}>
@@ -309,10 +322,21 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
   )
   const tool = toolFor(name)
   if (!tool.usage) return dash(tool.usageHelp)
+  if (!settings.checkUsage) return dash('Plan usage checks are turned off in Settings')
   if (!login) return <Skeleton width={110} />
-  if (login.state !== 'logged-in') return dash(login.state === 'rejected' ? 'The server rejected this login' : 'Not logged in')
+  if (login.state !== 'logged-in' && login.state !== 'unknown') return dash(LOGIN_TEXT[login.state])
   if (!usage) return <Skeleton width={110} />
-  if (usage.error || usage.limits.length === 0) return dash(usage.error ?? 'No usage limits reported')
+  if (usage.limits.length === 0) {
+    if (!usage.error) return dash('No usage limits reported')
+    return (
+      <Tooltip title={usage.error}>
+        <Typography variant="caption" component="span" sx={{ color: 'warning.main', fontWeight: 600 }}>
+          Unavailable
+        </Typography>
+      </Tooltip>
+    )
+  }
+  const outdated = isOutdated(usage)
   const shown = usage.limits.slice(0, 2)
   return (
     <Tooltip
@@ -320,29 +344,40 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
         <Box>
           {usage.limits.map((l) => (
             <div key={l.kind}>
-              {l.label}: {pct(l.percent)} used{l.resetsAt ? ` · resets ${untilTime(l.resetsAt)}` : ''}
+              {l.label}:{' '}
+              {hasReset(l) ? 'reset since the last check' : `${pct(l.percent)} used${l.resetsAt ? ` · resets ${untilTime(l.resetsAt)}` : ''}`}
             </div>
           ))}
+          <div>Read {measuredTime(usage)}</div>
+          {usage.error && <div>Not updated: {usage.error}</div>}
         </Box>
       }
     >
       <Stack spacing={0.5} sx={{ minWidth: 130 }}>
         {shown.map((l) => (
-          <Stack key={l.kind} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+          <Stack key={l.kind} direction="row" spacing={1} sx={{ alignItems: 'center', opacity: outdated ? 0.6 : 1 }}>
             <Typography variant="caption" sx={{ width: 48, color: 'text.secondary', flexShrink: 0 }}>
               {SHORT_LABELS[l.kind] ?? l.label}
             </Typography>
             <LinearProgress
               variant="determinate"
-              value={Math.min(100, Math.max(0, l.percent))}
+              value={hasReset(l) ? 0 : Math.min(100, Math.max(0, l.percent))}
               color={usageColor(l)}
               sx={{ flex: 1, height: 5, borderRadius: 3, minWidth: 40 }}
             />
-            <Typography variant="caption" sx={{ width: 32, textAlign: 'right', fontWeight: 600, color: `${usageColor(l)}.main` }}>
-              {pct(l.percent)}
+            <Typography
+              variant="caption"
+              sx={{ width: 32, textAlign: 'right', fontWeight: 600, color: hasReset(l) ? 'text.secondary' : `${usageColor(l)}.main` }}
+            >
+              {hasReset(l) ? 'reset' : pct(l.percent)}
             </Typography>
           </Stack>
         ))}
+        {outdated && (
+          <Typography variant="caption" sx={{ color: 'warning.main', lineHeight: 1.3 }}>
+            Outdated · {measuredTime(usage)}
+          </Typography>
+        )}
       </Stack>
     </Tooltip>
   )

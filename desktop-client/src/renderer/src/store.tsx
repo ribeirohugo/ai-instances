@@ -19,6 +19,7 @@ import { actionCommand, getAction, type ActionId } from '../../shared/actions'
 import { toolFor } from '../../shared/names'
 import { api } from './api'
 import { cleanError } from './format'
+import { loadUsage, mergeUsage, needsUsage, saveUsage, usageOwner, type KnownUsage } from './usage'
 
 /** overview, actions, shell, inspect, or the name of a config file. */
 export type InstanceTab = string
@@ -60,14 +61,16 @@ interface Store {
   running: RunningMap
   /** Login state per instance name, once checked. */
   login: Record<string, LoginStatus>
-  /** Plan usage per instance name, once fetched. */
-  usage: Record<string, PlanUsage>
+  /** Plan usage per instance name: the last known numbers, also when the last check failed. */
+  usage: Record<string, KnownUsage>
   /** Instances with a recheck in progress. */
   rechecking: Record<string, boolean>
   /** Actions in progress, keyed `<name>:<action>`. */
   actionsBusy: Record<string, boolean>
   loadError: string | null
   refreshing: boolean
+  /** A refreshAll is in progress. */
+  refreshingAll: boolean
   settings: AppSettings
   /** A newer version of the app, and how far its installation is. */
   update: UpdateState
@@ -78,7 +81,10 @@ interface Store {
   dialog: DialogState
   notice: Notice | null
 
+  /** Loads the list again, and checks what is missing or old. */
   refresh(): Promise<void>
+  /** Loads the list again, and checks the login and usage of every instance now. */
+  refreshAll(): Promise<void>
   refreshSystem(): Promise<void>
   /** Checks an instance's login and usage again now. */
   recheck(name: string): Promise<void>
@@ -137,10 +143,13 @@ function errorText(run: CliRun): string {
 }
 
 const MAX_RUNS = 300
-/** Usage fetched automatically is refreshed when older than this. */
-const USAGE_TTL_MS = 5 * 60 * 1000
-/** How often the login of running instances is checked (a /login or /logout inside a session). */
-const LOGIN_POLL_MS = 60 * 1000
+/**
+ * How often the login of running instances is checked (a /login or /logout
+ * inside a session), and the usage of all when it is old or could not be read.
+ */
+const CHECK_POLL_MS = 60 * 1000
+/** The network needs a moment after the system says it is back. */
+const ONLINE_DELAY_MS = 2000
 
 export function StoreProvider({ children }: { children: ReactNode }): ReactNode {
   const [start0] = useState(initialView)
@@ -148,13 +157,17 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   const [instances, setInstances] = useState<Instance[] | null>(null)
   const [running, setRunning] = useState<RunningMap>({})
   const [login, setLogin] = useState<Record<string, LoginStatus>>({})
-  const [usage, setUsage] = useState<Record<string, PlanUsage>>({})
+  const [usage, setUsage] = useState<Record<string, KnownUsage>>(loadUsage)
   const [rechecking, setRechecking] = useState<Record<string, boolean>>({})
-  const usageRef = useRef<Record<string, PlanUsage>>({})
+  const usageRef = useRef<Record<string, KnownUsage>>(usage)
+  const loginRef = useRef<Record<string, LoginStatus>>({})
+  /** Names of the active instances, as last listed. */
+  const activeRef = useRef<string[]>([])
   const runningRef = useRef<RunningMap>({})
   const [loadError, setLoadError] = useState<string | null>(null)
   // True from the start: the first load begins on mount.
   const [refreshing, setRefreshing] = useState(true)
+  const [refreshingAll, setRefreshingAll] = useState(false)
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
   const settingsRef = useRef<AppSettings>(DEFAULT_SETTINGS)
   const [update, setUpdate] = useState<UpdateState>(NO_UPDATE)
@@ -172,21 +185,37 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     setNotice({ id: ++noticeId.current, message, severity })
   }, [])
 
-  const fetchUsage = useCallback(async (name: string) => {
-    let u: PlanUsage
-    try {
-      u = await api.checkUsage(name)
-    } catch {
-      return
-    }
-    usageRef.current = { ...usageRef.current, [name]: u }
-    setUsage(usageRef.current)
-    if (u.rejected) setLogin((prev) => (prev[name] ? { ...prev, [name]: { ...prev[name], state: 'rejected' } } : prev))
+  const putUsage = useCallback((next: Record<string, KnownUsage>) => {
+    usageRef.current = next
+    setUsage(next)
+    saveUsage(next)
   }, [])
+
+  const putLogin = useCallback((changed: Record<string, LoginStatus>) => {
+    loginRef.current = { ...loginRef.current, ...changed }
+    setLogin(loginRef.current)
+  }, [])
+
+  const fetchUsage = useCallback(
+    async (name: string, owner: string) => {
+      let u: PlanUsage
+      try {
+        u = await api.checkUsage(name)
+      } catch (err) {
+        u = { limits: [], extraUsage: null, error: cleanError(err), rejected: false, retry: true, checkedAt: Date.now(), measuredAt: null }
+      }
+      // Plan usage was turned off meanwhile: keep no numbers.
+      if (u.measuredAt !== null && !settingsRef.current.checkUsage) return
+      putUsage({ ...usageRef.current, [name]: mergeUsage(usageRef.current[name], u, owner) })
+      const status = loginRef.current[name]
+      if (u.rejected && status) putLogin({ [name]: { ...status, state: 'rejected' } })
+    },
+    [putUsage, putLogin]
+  )
 
   /**
    * Checks the login of the given instances (local, no network), then fetches
-   * the plan usage of the logged-in ones when it is missing, stale or forced.
+   * the plan usage of the logged-in ones when it is missing, old or forced.
    */
   const checkLogins = useCallback(
     async (names: string[], forceUsage = false) => {
@@ -197,24 +226,40 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       } catch {
         return
       }
-      const fetches: Promise<void>[] = []
+      const known = { ...usageRef.current }
+      const toFetch: [name: string, owner: string][] = []
       for (const [n, status] of Object.entries(result)) {
-        const u = usageRef.current[n]
-        if (status.state !== 'logged-in') {
-          if (u) {
-            usageRef.current = { ...usageRef.current }
-            delete usageRef.current[n]
-          }
+        // When the login could not be checked, the usage still can.
+        const unknown = status.state === 'unknown'
+        if (status.state !== 'logged-in' && !unknown) {
+          delete known[n]
           continue
         }
+        const owner = unknown && known[n] ? known[n].owner : usageOwner(status)
+        // Another account logged in: the numbers are not its own.
+        if (known[n] && known[n].owner !== owner) delete known[n]
+        if (toolFor(n).usage && (forceUsage || needsUsage(known[n]))) toFetch.push([n, owner])
         // Locally fine, but the server refused it last time: keep saying so until usage is fetched again.
-        if (u?.rejected && !forceUsage && Date.now() - u.checkedAt < USAGE_TTL_MS) result[n] = { ...status, state: 'rejected' }
-        if (!toolFor(n).usage) continue
-        if (forceUsage || !u || Date.now() - u.checkedAt > USAGE_TTL_MS) fetches.push(fetchUsage(n))
+        else if (known[n]?.rejected && !unknown) result[n] = { ...status, state: 'rejected' }
       }
-      setUsage(usageRef.current)
-      setLogin((prev) => ({ ...prev, ...result }))
-      await Promise.all(fetches)
+      putUsage(known)
+      putLogin(result)
+      await Promise.all(toFetch.map(([n, owner]) => fetchUsage(n, owner)))
+    },
+    [fetchUsage, putUsage, putLogin]
+  )
+
+  /**
+   * Fetches usage again where it is old or the last check failed, without
+   * checking the logins. A rejected login needs that check too, so not here.
+   */
+  const updateUsage = useCallback(
+    async (failedOnly = false) => {
+      const due = activeRef.current.filter((n) => {
+        const u = usageRef.current[n]
+        return u && !u.rejected && (failedOnly ? u.retry : needsUsage(u))
+      })
+      await Promise.all(due.map((n) => fetchUsage(n, usageRef.current[n].owner)))
     },
     [fetchUsage]
   )
@@ -249,8 +294,9 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   /**
    * Loads the instance list. Callers set `refreshing` first; it is cleared here.
    * State is only set in the promise callbacks, never synchronously.
+   * `check` also checks the logins, and the usage that is missing or old.
    */
-  const loadInstances = useCallback(() => {
+  const loadInstances = useCallback((check = true) => {
     const seq = ++refreshSeq.current
     const latest = (): boolean => seq === refreshSeq.current
     return api
@@ -260,8 +306,11 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
           if (!latest()) return
           setInstances(list)
           setLoadError(null)
+          const names = list.filter((i) => !i.removed).map((i) => i.name)
+          activeRef.current = names
+          putUsage(Object.fromEntries(Object.entries(usageRef.current).filter(([n]) => names.includes(n))))
           void refreshRunning()
-          void checkLogins(list.filter((i) => !i.removed).map((i) => i.name))
+          if (check) void checkLogins(names)
         },
         (err: unknown) => {
           if (!latest()) return
@@ -272,12 +321,23 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       .finally(() => {
         if (latest()) setRefreshing(false)
       })
-  }, [refreshRunning, checkLogins])
+  }, [refreshRunning, checkLogins, putUsage])
 
   const refresh = useCallback(async () => {
     setRefreshing(true)
     await loadInstances()
   }, [loadInstances])
+
+  const refreshAll = useCallback(async () => {
+    setRefreshing(true)
+    setRefreshingAll(true)
+    try {
+      await loadInstances(false)
+      await checkLogins(activeRef.current, true)
+    } finally {
+      setRefreshingAll(false)
+    }
+  }, [loadInstances, checkLogins])
 
   const refreshSystem = useCallback(async () => {
     setSystem(await api.getSystemInfo(true))
@@ -316,11 +376,16 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       if (document.visibilityState === 'visible') void refreshRunning()
     }
     const timer = window.setInterval(tick, 8000)
-    const loginTimer = window.setInterval(() => {
+    const checkTimer = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       const r = runningRef.current
-      void checkLogins(Object.keys(r).filter((n) => r[n].length > 0))
-    }, LOGIN_POLL_MS)
+      void checkLogins(Object.keys(r).filter((n) => r[n].length > 0)).then(() => updateUsage())
+    }, CHECK_POLL_MS)
+    let onlineTimer: number | undefined
+    const onOnline = (): void => {
+      window.clearTimeout(onlineTimer)
+      onlineTimer = window.setTimeout(() => void updateUsage(true), ONLINE_DELAY_MS)
+    }
     let lastFocus = Date.now()
     const onFocus = (): void => {
       // Pick up changes made with the CLI in a terminal.
@@ -328,12 +393,15 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       lastFocus = Date.now()
     }
     window.addEventListener('focus', onFocus)
+    window.addEventListener('online', onOnline)
     return () => {
       window.clearInterval(timer)
-      window.clearInterval(loginTimer)
+      window.clearInterval(checkTimer)
+      window.clearTimeout(onlineTimer)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener('online', onOnline)
     }
-  }, [refresh, refreshRunning, checkLogins])
+  }, [refresh, refreshRunning, checkLogins, updateUsage])
 
   /** Shows saved settings, and reloads what depends on the ones that changed. */
   const applySettings = useCallback(
@@ -343,8 +411,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       setSettings(next)
       if (next.checkUsage !== before.checkUsage) {
         // Forget usage fetched under the old setting, then check again.
-        usageRef.current = {}
-        setUsage({})
+        putUsage({})
         await refresh()
       }
       if (next.cliPath !== before.cliPath) {
@@ -352,7 +419,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         await refresh()
       }
     },
-    [refresh, refreshSystem]
+    [refresh, refreshSystem, putUsage]
   )
 
   const updateSettings = useCallback(
@@ -466,6 +533,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     actionsBusy,
     loadError,
     refreshing,
+    refreshingAll,
     settings,
     update,
     runs,
@@ -476,6 +544,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     notice,
 
     refresh,
+    refreshAll,
     refreshSystem,
     recheck,
     updateSettings,

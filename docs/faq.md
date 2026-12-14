@@ -170,9 +170,9 @@ The release builds aren't code-signed yet, so SmartScreen asks before the first 
 </details>
 
 <details>
-<summary><b>The plan usage column says "usage unavailable"</b></summary>
+<summary><b>The plan usage column says "Outdated" or "Unavailable"</b></summary>
 
-The usage comes from the endpoint Claude Code's `/usage` reads, which is not a documented API. If it changes, or you're offline, the app shows "usage unavailable" and everything else keeps working. On macOS usage isn't available, because the login is in the Keychain.
+The usage comes from the endpoint Claude Code's `/usage` reads, which is not a documented API. When the app can't read it, for example because you're offline, or the instance hasn't run for some hours and its access token expired, it keeps the last numbers and marks them "Outdated" with their age. If it never had any, it shows "Unavailable". Hover over it for the reason. The app tries again every minute, and when the network is back. On macOS usage isn't available, because the login is in the Keychain.
 
 </details>
 

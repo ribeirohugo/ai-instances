@@ -39,6 +39,7 @@ import type { Instance, LoginStatus } from '../../../shared/types'
 import { api, isWindows, REPO_URL } from '../api'
 import { absoluteTime, cleanError, formatSize, planLabel, relativeTime, tildePath } from '../format'
 import { useStore } from '../store'
+import { hasReset } from '../usage'
 import { CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, ToolLabel, UsageMini } from './common'
 import { InstanceMenu } from './InstanceMenu'
 
@@ -211,7 +212,7 @@ export function OriginalChip({ name }: { name: string }): ReactNode {
 }
 
 export function InstancesPage(): ReactNode {
-  const { instances, active, managed, running, login, usage, query, setQuery, refresh, refreshing, loadError, openDialog, navigate, start, notify, system } =
+  const { instances, active, managed, running, login, usage, query, setQuery, refreshAll, refreshing, refreshingAll, loadError, openDialog, navigate, start, notify, system } =
     useStore()
   const [selected, setSelected] = useState<string[]>([])
   const [onlyRunning, setOnlyRunning] = useState(false)
@@ -228,8 +229,10 @@ export function InstancesPage(): ReactNode {
           return running[i.name]?.length ?? 0
         case 'account':
           return login[i.name]?.user ?? i.account ?? '~'
-        case 'usage':
-          return usage[i.name]?.limits[0]?.percent ?? -1
+        case 'usage': {
+          const limit = usage[i.name]?.limits[0]
+          return limit && !hasReset(limit) ? limit.percent : -1
+        }
         case 'lastUsed':
           return i.lastUsed ? new Date(i.lastUsed).getTime() : 0
         case 'size':
@@ -290,7 +293,7 @@ export function InstancesPage(): ReactNode {
       <CliMissing />
       <CliInstallBanner />
       {loadError && (
-        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void refresh()}>Retry</Button>}>
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void refreshAll()}>Retry</Button>}>
           Could not list instances: {loadError}
         </Alert>
       )}
@@ -343,10 +346,11 @@ export function InstancesPage(): ReactNode {
             Delete {visibleSelected.length} selected
           </Button>
         )}
-        <Tooltip title="Refresh">
+        <Tooltip title="Refresh the list, and check every login and usage again now">
           <span>
-            <IconButton onClick={() => void refresh()} disabled={refreshing}>
-              <RefreshRounded fontSize="small" sx={refreshing ? { animation: 'spin 1s linear infinite', '@keyframes spin': { to: { transform: 'rotate(360deg)' } } } : undefined} />
+            {/* Stays enabled in a background refresh: clicking here from another window starts one, which would swallow the click. */}
+            <IconButton aria-label="Refresh" onClick={() => void refreshAll()} disabled={refreshingAll}>
+              <RefreshRounded fontSize="small" sx={refreshing || refreshingAll ? { animation: 'spin 1s linear infinite', '@keyframes spin': { to: { transform: 'rotate(360deg)' } } } : undefined} />
             </IconButton>
           </span>
         </Tooltip>

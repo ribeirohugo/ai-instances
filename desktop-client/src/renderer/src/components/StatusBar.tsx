@@ -10,7 +10,7 @@ import { UpdateStatus } from './Update'
 const SOURCE_LABEL = { installed: 'installed', bundled: 'bundled with the app', custom: 'custom path', none: '' }
 
 export function StatusBar(): ReactNode {
-  const { system, running, consoleOpen, setConsoleOpen, navigate, refreshing } = useStore()
+  const { system, running, consoleOpen, setConsoleOpen, navigate, refreshing, refreshingAll } = useStore()
   const cliOk = !!system?.cli.found && !!system.cli.version
   const runningCount = Object.values(running).filter((pids) => pids.length > 0).length
 
@@ -62,7 +62,7 @@ export function StatusBar(): ReactNode {
         </Typography>
       )}
 
-      {refreshing && (
+      {(refreshing || refreshingAll) && (
         <Typography variant="caption" sx={{ color: 'text.disabled' }}>
           Refreshing…
         </Typography>
