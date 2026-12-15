@@ -103,6 +103,7 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 |---|---|
 | **Overview** | Command, config folder, launchers, account, login, plan, organization, last use, size, plan usage, and ready-to-copy commands to run it |
 | **Actions** | [Actions](#actions) of its AI, run with this instance's config |
+| **Sessions** | This instance's conversations, as on the [Sessions page](#sessions) |
 | **Config files** | Editors for `settings.json` (checked as JSON), `CLAUDE.md` and `keybindings.json` (Claude Code); `settings.json`, `copilot-instructions.md` and `mcp-config.json` (Copilot); `config.toml` and `AGENTS.md` (Codex) |
 | **Shell** | The `env` lines for PowerShell, cmd and bash |
 | **Inspect** | The raw `inspect --json` output |
@@ -112,6 +113,18 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 A Copilot instance without a login of its own shows a warning: it may start with another instance's login until you log in.
 
 Your originals can be opened, cloned and have their files edited, but they are never renamed or deleted. The app writes to their folders only when you save a file in an editor.
+
+## Sessions
+
+The **Sessions** page lists the conversations Claude Code, Copilot and Codex kept for every instance and original, newest first: title, last prompt, the folder it ran in, last activity and size. Sessions open in a running Claude Code or Copilot are marked **Open**.
+
+- **Filter** by instance, or with <kbd>Ctrl</kbd>+<kbd>K</kbd> by title, prompt or folder.
+- **Search inside conversations:** type in the search field and press <kbd>Enter</kbd>. It reads every transcript, so it takes a few seconds on a large history, and shows how often each session matched with the text around the first match.
+- **Read** a session by clicking it. Your prompts, the AI's replies and slash commands are shown; switch on **Tools** and **Thinking** to see tool calls, their output and the AI's visible reasoning.
+- **Continue** opens a terminal in the folder the session ran in, resuming it. **Fork** (Claude Code only) continues in a new session and leaves this one as it is.
+- **Delete** removes a session for good, after asking. Open sessions cannot be deleted.
+
+It runs `ai-instances sessions`, so the same works in a terminal: see the [CLI reference](cli-reference.md#sessions).
 
 ## Actions
 

@@ -29,6 +29,8 @@ export interface Tool {
   continueArgs: string
   /** It can show the instance's name (settings.json). */
   badge: boolean
+  /** It can continue a session in a new one (fork), as core/internal/domain/tool.go says. */
+  fork: boolean
   /** The app can read its plan usage. */
   usage: boolean
   /** Where to see the usage when the app cannot read it. */
@@ -40,6 +42,7 @@ export interface Tool {
 export const TOOLS: readonly Tool[] = [
   {
     id: 'claude',
+    fork: true,
     label: 'Claude Code',
     configEnv: 'CLAUDE_CONFIG_DIR',
     mainDir: '.claude',
@@ -67,6 +70,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     id: 'copilot',
+    fork: false,
     label: 'GitHub Copilot CLI',
     configEnv: 'COPILOT_HOME',
     mainDir: '.copilot',
@@ -101,6 +105,7 @@ export const TOOLS: readonly Tool[] = [
   },
   {
     id: 'codex',
+    fork: false,
     label: 'OpenAI Codex CLI',
     configEnv: 'CODEX_HOME',
     mainDir: '.codex',

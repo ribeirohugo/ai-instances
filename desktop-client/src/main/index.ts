@@ -1,13 +1,14 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { isOriginal, isTarget, isValidName, toolFor } from '../shared/names'
+import { isOriginal, isSessionId, isTarget, isValidName, toolFor } from '../shared/names'
 import { TOOLS, type ToolId } from '../shared/tools'
 import type {
   AppSettings,
   CreateOptions,
   EnvShell,
   LoginStatus,
+  SessionQuery,
   SettingsImport,
   StartOptions,
   SystemInfo
@@ -104,6 +105,11 @@ function configFile(name: unknown, file: unknown): string {
   const known = toolFor(target).files.find((f) => f.file === file)
   if (!known) throw new Error(`Not an editable file: ${String(file)}`)
   return join(configDir(target), known.file)
+}
+
+function assertSessionId(id: unknown): string {
+  if (typeof id !== 'string' || !isSessionId(id)) throw new Error(`Invalid session id: ${String(id)}`)
+  return id
 }
 
 function isDir(p: string): boolean {
@@ -220,6 +226,35 @@ function registerIpc(): void {
     runAction(cli, assertTarget(name), id, (n, args) => startInstance(n, { args }))
   )
 
+  ipcMain.handle('sessions:list', (_e, q: SessionQuery) => {
+    const query: SessionQuery = {}
+    if (q?.instance) query.instance = assertTarget(q.instance)
+    const search = typeof q?.search === 'string' ? q.search.trim().slice(0, 200) : ''
+    if (search) query.search = search
+    return cli.sessions(query)
+  })
+
+  ipcMain.handle('sessions:read', (_e, name: string, id: string) => cli.transcript(assertTarget(name), assertSessionId(id)))
+
+  // Continues a session in a terminal, started in the folder the session ran
+  // in. The arguments come from the AI's entry in shared/tools.ts.
+  ipcMain.handle('sessions:resume', async (_e, name: string, id: string, cwd: string, fork: boolean) => {
+    const target = assertTarget(name)
+    const sid = assertSessionId(id)
+    const tool = toolFor(target)
+    if (fork === true && !tool.fork) throw new Error(`${tool.label} cannot fork a session`)
+    const args = { claude: `--resume ${sid}${fork === true ? ' --fork-session' : ''}`, copilot: `--resume=${sid}`, codex: `resume ${sid}` }[tool.id]
+    if (typeof cwd !== 'string' || !isDir(cwd)) throw new Error(`The folder this session ran in no longer exists: ${String(cwd)}`)
+    await openTerminal({ name: target, title: target, launcher: launcherPath(target), cwd, args, preference: settings.get().terminal })
+  })
+
+  // The app asks for confirmation itself, so the CLI must not prompt.
+  ipcMain.handle('sessions:delete', (_e, name: string, ids: string[]) => {
+    const list = (Array.isArray(ids) ? ids : []).map(assertSessionId)
+    if (list.length === 0) throw new Error('No sessions to delete')
+    return cli.mutate(['sessions', 'rm', assertTarget(name), ...list, '--yes'])
+  })
+
   ipcMain.handle('cli:install', async () => {
     const run = await cli.install()
     systemInfo = null
@@ -242,6 +277,13 @@ function registerIpc(): void {
     }
     if ((args[0] === 'rm' || args[0] === 'remove') && args.includes('--purge') && !args.some((a) => a === '-y' || a === '--yes')) {
       return cli.note(args, '', 'ai-instances: this panel cannot answer prompts; add --yes to confirm deleting the config folder\n', 1)
+    }
+    const sessionCmd = ['session', 'sessions', 'history'].includes(args[0]) ? args[1] : undefined
+    if (sessionCmd === 'resume' || sessionCmd === 'continue' || sessionCmd === 'open') {
+      return cli.note(args, '', 'ai-instances: a session needs a real terminal; use Continue on the Sessions page\n', 1)
+    }
+    if ((sessionCmd === 'rm' || sessionCmd === 'remove' || sessionCmd === 'delete') && !args.some((a) => a === '-y' || a === '--yes')) {
+      return cli.note(args, '', 'ai-instances: this panel cannot answer prompts; add --yes to confirm deleting the sessions\n', 1)
     }
     if (args[0] === 'prune' && !args.some((a) => a === '-y' || a === '--yes')) {
       return cli.note(args, '', 'ai-instances: this panel cannot answer prompts; use "prune --yes" (or the Prune button)\n', 1)

@@ -31,6 +31,7 @@ export type View =
   | { page: 'instances' }
   | { page: 'instance'; name: string; tab?: InstanceTab }
   | { page: 'removed' }
+  | { page: 'sessions' }
   | { page: 'settings'; tab?: SettingsTab }
 
 export type DialogState =
@@ -132,6 +133,7 @@ function initialView(): { view: View; console: boolean; create: boolean } {
   const parts = path.split('/')
   let view: View = { page: 'instances' }
   if (parts[0] === 'removed') view = { page: 'removed' }
+  else if (parts[0] === 'sessions') view = { page: 'sessions' }
   else if (parts[0] === 'settings') view = { page: 'settings', tab: SETTINGS_TABS.find((t) => t === parts[1]) }
   else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] }
   return { view, console: flags.includes('console'), create: flags.includes('create') }
@@ -556,7 +558,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
     setQuery: (q) => {
       setQuery(q)
-      if (q && view.page !== 'instances' && view.page !== 'removed') setView({ page: 'instances' })
+      if (q && view.page !== 'instances' && view.page !== 'removed' && view.page !== 'sessions') setView({ page: 'instances' })
     },
     setConsoleOpen,
     openDialog: setDialog,

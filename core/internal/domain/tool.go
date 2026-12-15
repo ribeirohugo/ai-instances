@@ -32,6 +32,27 @@ type Tool struct {
 	// Badge is true when settings.json takes statusLine and
 	// companyAnnouncements, which show the instance's name in the AI.
 	Badge bool
+	// Resume are the arguments that continue a session, with {id} for its id.
+	Resume []string
+	// Fork are the arguments added to Resume to continue in a new session
+	// instead; nil when the AI cannot.
+	Fork []string
+}
+
+// ResumeArgs are the arguments that continue session id, in a new session
+// when fork is set. It is false when the AI cannot fork.
+func (t *Tool) ResumeArgs(id string, fork bool) ([]string, bool) {
+	if fork && t.Fork == nil {
+		return nil, false
+	}
+	out := make([]string, 0, len(t.Resume)+len(t.Fork))
+	for _, a := range t.Resume {
+		out = append(out, strings.ReplaceAll(a, "{id}", id))
+	}
+	if fork {
+		out = append(out, t.Fork...)
+	}
+	return out, true
 }
 
 // Tools are the supported AIs, in the order they are listed.
@@ -46,6 +67,8 @@ var Tools = []*Tool{
 		LoginEnvs:  []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"},
 		CopyItems:  []string{"CLAUDE.md", "settings.json", "keybindings.json", "skills", "agents", "commands"},
 		Badge:      true,
+		Resume:     []string{"--resume", "{id}"},
+		Fork:       []string{"--fork-session"},
 	},
 	{
 		ID:         "copilot",
@@ -61,6 +84,7 @@ var Tools = []*Tool{
 		// Not mcp-config.json or providers.json: they often hold tokens.
 		CopyItems: []string{"copilot-instructions.md", "settings.json", "lsp-config.json", "instructions", "skills", "agents", "hooks"},
 		Badge:     true,
+		Resume:    []string{"--resume={id}"},
 	},
 	{
 		ID:         "codex",
@@ -71,6 +95,7 @@ var Tools = []*Tool{
 		Login:      "'codex login' to log in, 'codex login status' to see how",
 		LoginEnvs:  []string{"CODEX_ACCESS_TOKEN"},
 		CopyItems:  []string{"AGENTS.md", "config.toml", "prompts", "skills", "rules"},
+		Resume:     []string{"resume", "{id}"},
 	},
 }
 

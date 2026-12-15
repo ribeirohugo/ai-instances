@@ -12,13 +12,17 @@ ai-instances rename <old> <new>
 ai-instances rm <name>... | --all [--purge] [--yes]
 ai-instances prune [--yes]
 ai-instances env [<name>] [--unset] [--shell sh|powershell|cmd]
+ai-instances sessions [ls] [<name>] [-a] [-s <text>] [-p <folder> | --here] [-n <count>] [--json]
+ai-instances sessions show <name> <id> [--tools] [--thinking] [--full] [--json]
+ai-instances sessions resume <name> <id> [--fork] [-- args...]
+ai-instances sessions rm <name> <id>... [--yes]
 ai-instances doctor [--json]
 ai-instances completion bash|zsh|fish|powershell
 ai-instances self status | install | uninstall
 ai-instances help | version
 ```
 
-**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`env`](#env) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
+**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`env`](#env) · [`sessions`](#sessions) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
 **Also:** [Aliases](#aliases) · [Names](#names) · [Originals](#originals) · [Environment variables](#environment-variables) · [JSON output](#json-output)
 
 ---
@@ -177,6 +181,55 @@ for /f "delims=" %i in ('ai-instances env copilot-work --shell cmd') do %i
 
 It sets the AI's [config variable](how-it-works.md#the-three-ais) and `AI_INSTANCE`. `env copilot` points `copilot` back at your original.
 
+### `sessions`
+
+Lists, reads, continues and deletes the conversations each AI kept in an instance's config folder. It reads the three formats and changes nothing unless you run `sessions rm`.
+
+| AI | Where its sessions are | Resumed with |
+|---|---|---|
+| Claude Code | `projects/<folder>/<id>.jsonl` | `claude --resume <id>` (`--fork` adds `--fork-session`) |
+| Copilot | `session-state/<id>/` (`events.jsonl`, `workspace.yaml`) | `copilot --resume=<id>` |
+| Codex | `sessions/YYYY/MM/DD/rollout-*-<id>.jsonl` | `codex resume <id>` |
+
+```sh
+ai-instances sessions                          # all instances and originals, newest first
+ai-instances sessions claude-work -s docker    # sessions of claude-work that mention docker
+ai-instances sessions show copilot-work 6f21   # read one: the id, or its first characters
+ai-instances sessions resume codex-work 6f21   # continue it in this terminal
+ai-instances sessions rm claude-work 6f21      # delete it
+```
+
+```
+INSTANCE           ID        UPDATED               SIZE  FOLDER                                TITLE
+claude-work        6f2184d9  2026-12-15 15:17  350.0 KB  ~/code/api                            (open) Fix the flaky login test
+copilot            4e451cf4  2026-10-11 19:23    1.3 MB  ~/code/site                           Add an RSS feed
+```
+
+The title is the session's name (Claude Code's `/rename`, Copilot's session name), else the one Claude Code generated, else the first prompt. **(open)** means a running Claude Code or Copilot has the session open; Codex does not say.
+
+| Command | What it does |
+|---|---|
+| `sessions [ls] [<name>]` | List sessions, newest first. Without a name: the originals and every instance |
+| `sessions show <name> <id>` | Print the conversation: your prompts, the AI's replies, slash commands and notes |
+| `sessions resume <name> <id>` | Start the instance **in the folder the session ran in**, continuing it, so it works from anywhere. Arguments after `--` go to the AI |
+| `sessions rm <name> <id>...` | Delete sessions for good. It asks first |
+
+| Flag | Command | Description |
+|---|---|---|
+| `-a`, `--all` | `ls` | Also list the sessions of removed instances |
+| `-s`, `--search <text>` | `ls` | Only sessions whose prompts or replies contain the text (case ignored). Reads every transcript in full, so it takes a few seconds on a large history |
+| `-p`, `--project <folder>` | `ls` | Only sessions that ran in this folder or below it |
+| `--here` | `ls` | The same, for the current folder |
+| `-n`, `--limit <count>` | `ls` | Only the newest `count` |
+| `-t`, `--tools` | `show` | Also show the tools the AI used and what they returned (cut to 2000 characters) |
+| `--thinking` | `show` | Also show the AI's visible reasoning |
+| `--full` | `show` | Do not cut tool inputs and results |
+| `--fork` | `resume` | Continue in a new session and leave this one as it is. Claude Code only |
+| `-y`, `--yes` | `rm` | Do not ask for confirmation |
+| `--json` | `ls`, `show` | Print as JSON |
+
+A session id can be shortened to its first characters (at least 4), as long as only one session of that instance starts with them. `rm` deletes what the AI keeps about the session: for Claude Code the transcript, the folder next to it and its entries in `file-history/`, `session-env/` and `todos/`; for Copilot the session's folder; for Codex the rollout file. It refuses sessions that a running AI has open. Sessions of a removed instance can be listed, read and deleted, but not resumed until you restore it.
+
 ---
 
 ## ai-instances itself
@@ -265,6 +318,10 @@ ai-instances version --json   # {"arch": "amd64", "os": "windows", "version": "0
 | `remove` | `rm` |
 | `start` | `run` |
 | `mv` | `rename` |
+| `session`, `history` | `sessions` |
+| `cat`, `read` | `sessions show` |
+| `continue`, `open` | `sessions resume` |
+| `remove`, `delete` | `sessions rm` |
 | `cp` | `clone` |
 
 `ai-instance` (singular) works too.
@@ -281,9 +338,9 @@ Your plain `claude`, `copilot` and `codex` appear under their own names:
 
 | Works | Refused |
 |---|---|
-| `ls`, `inspect copilot`, `run copilot`, `env copilot`, `clone copilot <new>` | `rm copilot`, `rename copilot`, `create copilot` |
+| `ls`, `inspect copilot`, `run copilot`, `env copilot`, `clone copilot <new>`, `sessions copilot` | `rm copilot`, `rename copilot`, `create copilot` |
 
-ai-instances never writes to their folders.
+ai-instances never writes to their folders, with one exception you have to ask for: `sessions rm copilot <id>` deletes those sessions.
 
 ## Environment variables
 
@@ -303,7 +360,7 @@ Set **by launchers**, for the AI and your own scripts:
 
 ## JSON output
 
-`ls --json`, `inspect --json`, `self status --json`, `self install --json` and `version --json` print stable JSON for scripts. The desktop app reads the same output.
+`ls --json`, `inspect --json`, `sessions --json`, `sessions show --json`, `self status --json`, `self install --json` and `version --json` print stable JSON for scripts. The desktop app reads the same output.
 
 <details>
 <summary><b><code>inspect claude-work --json</code></b></summary>

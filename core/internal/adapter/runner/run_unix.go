@@ -4,6 +4,7 @@ package runner
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"syscall"
 
@@ -17,6 +18,11 @@ func (Runner) Run(_ context.Context, target usecase.RunTarget, args []string) (i
 	path, err := exec.LookPath(target.Tool.ID)
 	if err != nil {
 		return 127, err
+	}
+	if target.Dir != "" {
+		if err := os.Chdir(target.Dir); err != nil {
+			return 1, err
+		}
 	}
 	argv := append([]string{target.Tool.ID}, args...)
 	return 126, syscall.Exec(path, argv, environ(target)) //nolint:gosec // running the AI is the point.

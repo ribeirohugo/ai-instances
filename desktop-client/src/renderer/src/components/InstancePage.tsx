@@ -35,6 +35,7 @@ import { isOutdated } from '../usage'
 import { CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, ToolLabel, UsageMeter, measuredTime } from './common'
 import { ConfigEditor } from './ConfigEditor'
 import { InstanceMenu } from './InstanceMenu'
+import { SessionsView } from './SessionsPage'
 import { OriginalChip } from './InstancesPage'
 
 function Field({ label, children, copy }: { label: string; children: ReactNode; copy?: string }): ReactNode {
@@ -454,6 +455,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
   const tabs: { value: InstanceTab; label: string }[] = [
     { value: 'overview', label: 'Overview' },
     ...(instance.removed ? [] : [{ value: 'actions', label: 'Actions' }]),
+    { value: 'sessions', label: 'Sessions' },
     ...toolFor(name).files.map((f) => ({ value: f.file, label: f.file })),
     ...(instance.removed ? [] : [{ value: 'shell', label: 'Shell' }]),
     { value: 'inspect', label: 'Inspect' }
@@ -531,6 +533,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
 
       {current === 'overview' && <Overview instance={instance} pids={pids} />}
       {current === 'actions' && <ActionsTab instance={instance} />}
+      {current === 'sessions' && <SessionsView instance={name} />}
       {file && <ConfigEditor key={file.file} name={name} info={file} running={pids.length > 0} />}
       {current === 'shell' && <ShellTab name={name} original={instance.main} />}
       {current === 'inspect' && <InspectTab instance={instance} pids={pids} />}

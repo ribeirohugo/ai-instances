@@ -88,6 +88,32 @@ type RunTarget struct {
 	// original, which runs with its config variable unset.
 	ConfigDir string
 	Instance  string
+	// Dir is the folder the AI starts in; empty keeps the current one.
+	Dir string
+}
+
+// SearchHit says how often a session mentions what was searched for.
+type SearchHit struct {
+	Matches int
+	// Snippet is the text around the first match.
+	Snippet string
+}
+
+// SessionStore reads and deletes the conversations the AIs keep in their
+// config folders. Each AI has its own format.
+type SessionStore interface {
+	// List returns tool's sessions in configDir, newest first, without
+	// their entries. Instance is not set.
+	List(tool *domain.Tool, configDir string) ([]domain.Session, error)
+	// Read returns the entries of the transcript at file. Tool inputs and
+	// results are cut to maxText characters (0: never).
+	Read(tool *domain.Tool, file string, maxText int) ([]domain.Entry, error)
+	// Search looks for query (case ignored) in the prompts and replies of
+	// the transcript at file.
+	Search(tool *domain.Tool, file, query string) (SearchHit, error)
+	// Delete removes a session and what the AI keeps about it in configDir,
+	// and returns the paths it deleted.
+	Delete(tool *domain.Tool, configDir string, s domain.Session) ([]string, error)
 }
 
 // Runner starts the AIs.

@@ -16,6 +16,8 @@ type Instances struct {
 	Configs   Configs
 	State     State
 	Runner    Runner
+	// Sessions reads the conversations in config folders.
+	Sessions SessionStore
 	// Home is the user's home folder, where the originals keep their config.
 	Home string
 	// BinDir is where launchers go; BinDirOnPath reports whether it is on PATH.

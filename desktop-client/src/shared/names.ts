@@ -53,3 +53,10 @@ export function labelProblem(tool: ToolId, label: string, existing: string[] = [
   if (existing.includes(name)) return `An instance or config folder named '${name}' already exists`
   return null
 }
+
+/** A full session id (a UUID), as in core/internal/domain/session.go. */
+export const SESSION_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+export function isSessionId(id: string): boolean {
+  return SESSION_ID_PATTERN.test(id)
+}

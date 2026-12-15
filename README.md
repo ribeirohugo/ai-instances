@@ -240,11 +240,12 @@ Deep dive: **[How it works →](docs/how-it-works.md)**
 | `rm <name>…` | Remove the commands but keep the config folders. `--purge` deletes them too, `--all` takes every instance |
 | `prune` | Delete config folders kept by earlier `rm`s |
 | `env <name>` | Print the line that points the plain command at an instance in the current shell |
+| `sessions [<name>]` | List, search, read (`show`), continue (`resume`) and delete (`rm`) the conversations of Claude Code, Copilot and Codex instances. `resume` opens the session in the folder it ran in |
 | `doctor` | Check the setup and say how to fix it: AIs and launchers on `PATH`, stale launchers, two instances on one account, variables that override logins |
 | `completion <shell>` | <kbd>Tab</kbd> completion for bash, zsh, fish and PowerShell, instance names included |
 | `self status \| install \| uninstall` | Manage the `ai-instances` command itself |
 
-Aliases: `add`/`new` → `create` · `list`/`ps` → `ls` · `remove` → `rm` · `start` → `run` · `mv` → `rename` · `cp` → `clone`
+Aliases: `add`/`new` → `create` · `list`/`ps` → `ls` · `remove` → `rm` · `start` → `run` · `mv` → `rename` · `cp` → `clone` · `history` → `sessions`
 
 Every flag, JSON output and environment variable is in the **[CLI reference →](docs/cli-reference.md)**
 
@@ -263,7 +264,7 @@ A setting is only added if it isn't there already, so your own status line is ke
 
 ## 🛡️ Safety guarantees
 
-- ✅ **Your originals are never modified.** Plain `claude`, `copilot` and `codex` are listed and can be inspected, run or cloned, but `rm copilot` and `rename copilot` are refused.
+- ✅ **Your originals are never modified.** Plain `claude`, `copilot` and `codex` are listed and can be inspected, run or cloned, but `rm copilot` and `rename copilot` are refused. The only change ai-instances makes in their folders is deleting sessions you name with `sessions rm`.
 - ✅ **It only touches its own files.** Launchers carry a `ai-instance-managed` marker and config folders a `.ai-instance` tag. `ls`, `rm`, `rename` and `prune` ignore everything else.
 - ✅ **Logins are never copied.** `--copy-config` and `clone` copy an allowlist of setup files. Copilot's MCP servers are left out too, because that file often holds tokens.
 - ✅ **Deletes are deliberate.** `rm` keeps the config folder by default, and `--purge` asks you to type the name.

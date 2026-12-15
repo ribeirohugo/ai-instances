@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CliRun } from '../shared/types'
-import { NAME_PATTERN, RESERVED_LABELS } from '../shared/names'
+import { NAME_PATTERN, RESERVED_LABELS, SESSION_ID_PATTERN } from '../shared/names'
 import { TOOLS } from '../shared/tools'
-import { chooseCli, errorMessage, parseSelfStatus, splitArgs, type SelfStatus } from './cli'
+import { chooseCli, errorMessage, parseSelfStatus, parseSessions, parseTranscript, splitArgs, type SelfStatus } from './cli'
 
 // The Go source of the name rules and the AIs, in the repository's core folder.
 const domain = join(__dirname, '..', '..', '..', 'core', 'internal', 'domain')
@@ -151,5 +151,83 @@ describe('shared rules match the CLI', () => {
     expect(field('ConfigEnv')).toEqual(TOOLS.map((t) => t.configEnv))
     expect(field('MainDir')).toEqual(TOOLS.map((t) => t.mainDir))
     expect(field('LoginNote')).toEqual(TOOLS.map((t) => t.loginNote).filter(Boolean))
+  })
+})
+
+const ID = '6f2184d9-5015-40b7-8070-1e0a183c98f4'
+
+describe('parseSessions', () => {
+  it('reads the output of sessions --json', () => {
+    const list = parseSessions(
+      JSON.stringify([
+        {
+          instance: 'claude-work',
+          tool: 'claude',
+          id: ID,
+          title: 'Fix the build',
+          firstPrompt: 'The build fails',
+          lastPrompt: 'Thanks',
+          cwd: '/home/me/app',
+          gitBranch: 'main',
+          started: '2026-12-15T10:00:00.000Z',
+          updated: '2026-12-15T11:00:00.000+01:00',
+          sizeBytes: 1234,
+          file: '/x.jsonl',
+          live: true,
+          matches: 2,
+          snippet: 'build'
+        },
+        { instance: 'copilot', id: ID, title: 't', cwd: '/', updated: '2026-12-15T10:00:00Z', gitBranch: null, started: null },
+        { instance: 'claude-work', id: '../etc', title: 'bad id' },
+        { instance: 'work', id: ID },
+        null
+      ])
+    )
+    expect(list).toHaveLength(2)
+    expect(list[0]).toMatchObject({ instance: 'claude-work', tool: 'claude', id: ID, updated: '2026-12-15T10:00:00.000Z', live: true, matches: 2 })
+    // The AI comes from the name, not from what the output says.
+    expect(list[1]).toMatchObject({ instance: 'copilot', tool: 'copilot', gitBranch: null, started: null, live: false })
+    expect(list[1].matches).toBeUndefined()
+  })
+
+  it('throws on output that is not a list', () => {
+    expect(() => parseSessions('nope')).toThrow()
+    expect(() => parseSessions('{}')).toThrow()
+  })
+})
+
+describe('parseTranscript', () => {
+  it('reads the output of sessions show --json, skipping unknown entries', () => {
+    const t = parseTranscript(
+      JSON.stringify({
+        session: { instance: 'codex-work', id: ID, title: 't', cwd: '/', updated: '2026-12-15T10:00:00Z' },
+        entries: [
+          { kind: 'prompt', time: '2026-12-15T10:00:00Z', text: 'hi' },
+          { kind: 'tool-result', time: null, text: 'out', tool: 'shell', isError: true, truncated: true },
+          { kind: 'something-new', text: 'skip me' }
+        ]
+      })
+    )
+    expect(t?.session.tool).toBe('codex')
+    expect(t?.entries).toEqual([
+      { kind: 'prompt', time: '2026-12-15T10:00:00.000Z', text: 'hi' },
+      { kind: 'tool-result', time: null, text: 'out', tool: 'shell', isError: true, truncated: true }
+    ])
+    expect(parseTranscript('{"session":{},"entries":[]}')).toBeNull()
+    expect(parseTranscript('nope')).toBeNull()
+  })
+})
+
+describe('sessions match the CLI', () => {
+  it('use the same id pattern', () => {
+    const m = /sessionID\s*=\s*regexp\.MustCompile\(`([^`]+)`\)/.exec(readFileSync(join(domain, 'session.go'), 'utf8'))
+    expect(m?.[1]).toBe(SESSION_ID_PATTERN.source)
+  })
+
+  it('know which AIs can fork a session', () => {
+    const go = readFileSync(join(domain, 'tool.go'), 'utf8')
+    const list = go.slice(go.indexOf('var Tools = '), go.indexOf('// ToolByID'))
+    const blocks = list.split(/\n\t\{\n/).slice(1)
+    expect(blocks.map((b) => /\bFork:/.test(b))).toEqual(TOOLS.map((t) => t.fork))
   })
 })
