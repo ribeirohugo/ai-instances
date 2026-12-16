@@ -52,14 +52,16 @@ type Configs interface {
 	Exists(name domain.Name) bool
 	// DirExists reports whether path is a folder.
 	DirExists(path string) bool
+	// FileExists reports whether path is a file.
+	FileExists(path string) bool
 	// Tag marks the config folder as made by ai-instances, so prune
 	// never deletes folders that something else put there.
 	Tag(name domain.Name) error
 	// Tagged returns the names of tagged config folders, sorted.
 	Tagged() ([]domain.Name, error)
-	// Copy copies the CopyItems of name's AI from srcDir into the config
-	// folder of name and returns the items it copied.
-	Copy(srcDir string, name domain.Name) ([]string, error)
+	// Copy copies items (files or folders) from srcDir into the config
+	// folder of name and returns the ones it found and copied.
+	Copy(srcDir string, name domain.Name, items []string) ([]string, error)
 	// Move renames a config folder.
 	Move(from, to domain.Name) error
 	// Delete removes the config folder of name and everything in it.
@@ -72,6 +74,16 @@ type Configs interface {
 	AddBadge(name domain.Name) (string, BadgeResult, error)
 	// MoveBadge rewrites a badge written for from so it shows to.
 	MoveBadge(from, to domain.Name) error
+	// Shares reports whether name loads the original's instructions: its
+	// AI's Share file has the AI's ShareLine.
+	Shares(name domain.Name) bool
+	// AddShare puts the ShareLine at the top of name's Share file, creating
+	// it. It returns the file, and false when the line was there already.
+	AddShare(name domain.Name) (string, bool, error)
+	// RemoveShare takes the ShareLine out of name's Share file, and deletes
+	// the file when nothing else is left. It returns the file, and false
+	// when the line was not there.
+	RemoveShare(name domain.Name) (string, bool, error)
 }
 
 // State reads who is logged in to an instance, and when it was last used.

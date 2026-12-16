@@ -30,6 +30,7 @@ func (a *App) createCmd(s *streams) *cobra.Command {
 	f.StringVar(&in.CopyFrom, "from", "", "copy the same items from another instance of the same AI instead")
 	f.BoolVarP(&in.Force, "force", "f", false, "rewrite the launcher if it already exists")
 	f.BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name inside the AI")
+	f.BoolVar(&in.NoShare, "no-share", false, "do not load the instructions of your original (~/.claude/CLAUDE.md)")
 	return c
 }
 
@@ -47,6 +48,7 @@ func (a *App) cloneCmd(s *streams) *cobra.Command {
 	}
 	c.Flags().BoolVarP(&in.Force, "force", "f", false, "rewrite the launcher if it already exists")
 	c.Flags().BoolVar(&in.NoBadge, "no-badge", false, "do not show the instance name inside the AI")
+	c.Flags().BoolVar(&in.NoShare, "no-share", false, "do not load the instructions of your original (~/.claude/CLAUDE.md)")
 	return c
 }
 
@@ -68,6 +70,10 @@ func (a *App) create(s *streams, in usecase.CreateInput) error {
 			} else {
 				s.printf("  added name badge to %s\n", res.SettingsFile)
 			}
+		}
+		if res.ShareFile != "" {
+			t := res.Name.Tool()
+			s.printf("  loads your %s (%s in %s)\n", t.SharePath(), t.ShareLine(), res.ShareFile)
 		}
 	}
 	if err != nil {
@@ -209,6 +215,14 @@ func printDetails(s *streams, i domain.Instance) {
 	s.printf("Account:    %s\n", acct)
 	s.printf("Last used:  %s\n", formatTime(i))
 	s.printf("Size:       %s\n", formatSize(i.SizeBytes))
+	if i.CanShare() {
+		t := i.Name.Tool()
+		if i.Shares {
+			s.printf("Shares:     your %s (%s in its %s)\n", t.SharePath(), t.ShareLine(), t.Share)
+		} else {
+			s.printf("Shares:     no, it does not load your %s (ai-instances share %s)\n", t.SharePath(), i.Name)
+		}
+	}
 }
 
 // ---- run ------------------------------------------------------------------------
@@ -262,6 +276,60 @@ func (a *App) renameCmd(s *streams) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// ---- share / unshare ------------------------------------------------------------
+
+const shareHelp = `With CLAUDE_CONFIG_DIR set, Claude Code no longer reads your ~/.claude/CLAUDE.md,
+so an instance does not get the instructions you gave your original. 'share'
+puts the line @~/.claude/CLAUDE.md at the top of the instance's own CLAUDE.md,
+which makes Claude Code load your original's file as well: edit it in one place
+and every instance that shares it follows. 'unshare' takes the line out again.
+The rest of the instance's CLAUDE.md is never changed.
+
+New Claude Code instances share by default (create --no-share to opt out).
+Copilot and Codex cannot load another file from theirs.`
+
+func (a *App) shareCmd(s *streams) *cobra.Command {
+	return a.shareCommand(s, true, "share <name>... | --all", "Load your original's instructions (~/.claude/CLAUDE.md) in instances")
+}
+
+func (a *App) unshareCmd(s *streams) *cobra.Command {
+	return a.shareCommand(s, false, "unshare <name>... | --all", "Stop loading your original's instructions in instances")
+}
+
+func (a *App) shareCommand(s *streams, on bool, use, short string) *cobra.Command {
+	var all bool
+	c := &cobra.Command{
+		Use:   use,
+		Short: short,
+		Long:  short + ".\n\n" + shareHelp,
+		RunE: func(_ *cobra.Command, args []string) error {
+			outcomes, err := a.Instances.Share(args, all, on)
+			for _, o := range outcomes {
+				t := o.Name.Tool()
+				switch {
+				case on && o.Changed:
+					s.printf("'%s' now loads your %s (added %s to %s)\n", o.Name, t.SharePath(), t.ShareLine(), o.File)
+				case on:
+					s.printf("'%s' already loads your %s\n", o.Name, t.SharePath())
+				case o.Changed:
+					s.printf("'%s' no longer loads your %s (took %s out of %s)\n", o.Name, t.SharePath(), t.ShareLine(), o.File)
+				default:
+					s.printf("'%s' does not load your %s\n", o.Name, t.SharePath())
+				}
+			}
+			if err == nil && all && len(outcomes) == 0 {
+				s.printf("No instances that can share their original's instructions.\n")
+			}
+			if err == nil && on && len(outcomes) > 0 {
+				s.printf("Running sessions see the change when they start again.\n")
+			}
+			return err
+		},
+	}
+	c.Flags().BoolVarP(&all, "all", "a", false, "every instance of an AI that can (Claude Code)")
+	return c
 }
 
 // ---- rm / prune -------------------------------------------------------------------
@@ -417,6 +485,9 @@ type instanceJSON struct {
 	Org       *string  `json:"org"`
 	LastUsed  *string  `json:"lastUsed"`
 	SizeBytes *int64   `json:"sizeBytes,omitempty"`
+	// Shares is whether it loads the original's instructions; left out for
+	// originals and AIs that cannot.
+	Shares *bool `json:"shares,omitempty"`
 }
 
 func toJSON(i domain.Instance, withSize bool) instanceJSON {
@@ -440,6 +511,9 @@ func toJSON(i domain.Instance, withSize bool) instanceJSON {
 	}
 	if withSize {
 		out.SizeBytes = &i.SizeBytes
+	}
+	if i.CanShare() {
+		out.Shares = &i.Shares
 	}
 	return out
 }

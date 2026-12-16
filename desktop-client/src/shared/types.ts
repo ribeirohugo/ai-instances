@@ -24,6 +24,11 @@ export interface Instance {
   removed: boolean
   /** True for an AI's original (e.g. `claude`, ~/.claude), which ai-instances never changes or removes. */
   main: boolean
+  /**
+   * The instance loads its original's instructions (e.g. ~/.claude/CLAUDE.md);
+   * null for originals and AIs that cannot.
+   */
+  shares: boolean | null
 }
 
 /**
@@ -224,6 +229,8 @@ export interface CreateOptions {
   name: string
   source: CreateSource
   badge: boolean
+  /** Load the original's instructions (AIs with `share` only). */
+  share: boolean
 }
 
 export interface StartOptions {
@@ -318,6 +325,8 @@ export interface Api {
   remove(names: string[], purge: boolean): Promise<CliRun>
   restore(name: string): Promise<CliRun>
   prune(): Promise<CliRun>
+  /** Makes an instance load its original's instructions, or stop loading them. */
+  setShare(name: string, on: boolean): Promise<CliRun>
   envCommand(name: string, shell: EnvShell): Promise<string>
   /** Installs or updates the ai-instances command with the copy bundled with the app. */
   installCli(): Promise<CliRun>

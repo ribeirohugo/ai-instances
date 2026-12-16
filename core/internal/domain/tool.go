@@ -32,6 +32,11 @@ type Tool struct {
 	// Badge is true when settings.json takes statusLine and
 	// companyAnnouncements, which show the instance's name in the AI.
 	Badge bool
+	// Share is the instructions file of the original that an instance can
+	// load with an import line in its own copy of that file (Claude Code's
+	// @path), or "" when the AI cannot import files. With its config variable
+	// set, the AI no longer reads the original's file on its own.
+	Share string
 	// Resume are the arguments that continue a session, with {id} for its id.
 	Resume []string
 	// Fork are the arguments added to Resume to continue in a new session
@@ -55,6 +60,13 @@ func (t *Tool) ResumeArgs(id string, fork bool) ([]string, bool) {
 	return out, true
 }
 
+// SharePath is the original's file an instance can share, as ~/<MainDir>/<Share>.
+func (t *Tool) SharePath() string { return "~/" + t.MainDir + "/" + t.Share }
+
+// ShareLine is the line that makes an instance load SharePath. The AI
+// expands ~ itself, so the line works on every system.
+func (t *Tool) ShareLine() string { return "@" + t.SharePath() }
+
 // Tools are the supported AIs, in the order they are listed.
 var Tools = []*Tool{
 	{
@@ -67,6 +79,7 @@ var Tools = []*Tool{
 		LoginEnvs:  []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"},
 		CopyItems:  []string{"CLAUDE.md", "settings.json", "keybindings.json", "skills", "agents", "commands"},
 		Badge:      true,
+		Share:      "CLAUDE.md",
 		Resume:     []string{"--resume", "{id}"},
 		Fork:       []string{"--fork-session"},
 	},

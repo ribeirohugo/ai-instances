@@ -105,6 +105,9 @@ type CreateInput struct {
 	CopyMain bool
 	Force    bool
 	NoBadge  bool
+	// NoShare keeps a new instance from loading the original's instructions
+	// (for AIs with Share).
+	NoShare bool
 }
 
 // CreateResult says what create did.
@@ -118,6 +121,9 @@ type CreateResult struct {
 	// AI has none.
 	SettingsFile string
 	Badge        *BadgeResult
+	// ShareFile is set when the instance loads the original's instructions
+	// through an import line in this file.
+	ShareFile    string
 	BinDir       string
 	BinDirOnPath bool
 }
@@ -157,6 +163,14 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 		}
 	}
 
+	// Only a new config folder is set to share: a kept one stays as it was.
+	share := tool.Share != "" && !s.Configs.Exists(name)
+	items := tool.CopyItems
+	if share && !in.NoShare && src.IsMain() {
+		// It loads the original's file, so a copy would say everything twice.
+		items = slices.DeleteFunc(slices.Clone(items), func(i string) bool { return i == tool.Share })
+	}
+
 	res := &CreateResult{Name: name, ConfigDir: s.Configs.Dir(name), CopiedFrom: srcDir, BinDir: s.BinDir}
 	if err := s.Launchers.Write(name, res.ConfigDir); err != nil {
 		return nil, err
@@ -165,7 +179,7 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 		return nil, err
 	}
 	if srcDir != "" {
-		if res.Copied, err = s.Configs.Copy(srcDir, name); err != nil {
+		if res.Copied, err = s.Configs.Copy(srcDir, name, items); err != nil {
 			return res, err
 		}
 		if tool.Badge && !src.IsMain() {
@@ -180,6 +194,17 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 			return res, err
 		}
 		res.SettingsFile, res.Badge = file, &badge
+	}
+	if share {
+		if in.NoShare {
+			// The line may have come with a copied file.
+			_, _, err = s.Configs.RemoveShare(name)
+		} else {
+			res.ShareFile, _, err = s.Configs.AddShare(name)
+		}
+		if err != nil {
+			return res, err
+		}
 	}
 	res.BinDirOnPath = s.BinDirOnPath == nil || s.BinDirOnPath()
 	return res, nil
@@ -254,6 +279,7 @@ func (s *Instances) info(name domain.Name) domain.Instance {
 		i.Removed = !s.managed(name)
 	}
 	i.Account, i.LastUsed = s.State.Read(name, i.ConfigDir)
+	i.Shares = i.CanShare() && s.Configs.Shares(name)
 	return i
 }
 
@@ -319,6 +345,71 @@ func (s *Instances) Rename(oldRaw, newRaw string) (domain.Name, string, error) {
 		return "", "", err
 	}
 	return name, s.Configs.Dir(name), nil
+}
+
+// ---- share / unshare -------------------------------------------------------------
+
+// ShareOutcome says what share or unshare did with one instance.
+type ShareOutcome struct {
+	Name domain.Name
+	// File is the instance's instructions file.
+	File string
+	// Changed is false when the instance already was as asked.
+	Changed bool
+}
+
+// Share makes instances load the instructions of their original (on), or
+// stop loading them. With all, it does so for every instance of an AI that
+// can.
+func (s *Instances) Share(raws []string, all, on bool) ([]ShareOutcome, error) {
+	var names []domain.Name
+	switch {
+	case all && len(raws) > 0:
+		return nil, errors.New("give instance names or --all, not both")
+	case all:
+		list, err := s.Launchers.List()
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range list {
+			if n.Tool().Share != "" {
+				names = append(names, n)
+			}
+		}
+	case len(raws) == 0:
+		return nil, domain.ErrMissingName
+	}
+	for _, raw := range raws {
+		if t := domain.ToolByID(raw); t != nil {
+			return nil, errMain(t, "change")
+		}
+		n, err := s.instance(raw)
+		if err != nil {
+			return nil, err
+		}
+		if t := n.Tool(); t.Share == "" {
+			return nil, domain.Errorf(domain.ErrUnsupported,
+				"%s cannot load another file from its instructions, so '%s' cannot share those of ~/%s (copy them instead: ai-instances create <name> --copy-config)",
+				t.Label, n, t.MainDir)
+		}
+		names = append(names, n)
+	}
+
+	var out []ShareOutcome
+	for _, n := range names {
+		o := ShareOutcome{Name: n}
+		var err error
+		if on {
+			o.File, o.Changed, err = s.Configs.AddShare(n)
+		} else {
+			o.File, o.Changed, err = s.Configs.RemoveShare(n)
+		}
+		if err != nil {
+			return out, err
+		}
+		out = append(out, o)
+	}
+	return out, nil
 }
 
 // ---- rm / prune -----------------------------------------------------------------

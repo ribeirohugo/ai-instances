@@ -29,6 +29,11 @@ export interface Tool {
   continueArgs: string
   /** It can show the instance's name (settings.json). */
   badge: boolean
+  /**
+   * The original's instructions file an instance can load through an import
+   * line in its own (`share` / `unshare`), or '' when the AI cannot.
+   */
+  share: string
   /** It can continue a session in a new one (fork), as core/internal/domain/tool.go says. */
   fork: boolean
   /** The app can read its plan usage. */
@@ -64,6 +69,7 @@ export const TOOLS: readonly Tool[] = [
     copies: 'CLAUDE.md, settings.json, keybindings.json, skills, agents and commands',
     continueArgs: '-c',
     badge: true,
+    share: 'CLAUDE.md',
     usage: true,
     usageHelp: '',
     loginNote: ''
@@ -98,6 +104,7 @@ export const TOOLS: readonly Tool[] = [
       'copilot-instructions.md, settings.json, lsp-config.json, instructions, skills, agents and hooks (not MCP servers, which often hold tokens)',
     continueArgs: '--continue',
     badge: true,
+    share: '',
     usage: false,
     usageHelp: "The app cannot read Copilot's plan usage. Type /usage in a session, or see your Copilot settings on GitHub.",
     loginNote:
@@ -126,6 +133,7 @@ export const TOOLS: readonly Tool[] = [
     copies: 'AGENTS.md, config.toml (MCP servers included), prompts, skills and rules',
     continueArgs: 'resume --last',
     badge: false,
+    share: '',
     usage: false,
     usageHelp: "The app cannot read Codex's plan usage. Type /status in a session to see it.",
     loginNote: ''

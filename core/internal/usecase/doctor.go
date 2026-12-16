@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -56,6 +57,7 @@ func (s *Instances) Doctor(in DoctorInput) []Check {
 
 	out = append(out, s.checkInstances(names)...)
 	out = append(out, s.checkAccounts(names)...)
+	out = append(out, s.checkShares(names)...)
 	out = append(out, checkLoginEnvs(names, in.Getenv)...)
 	for _, t := range s.toolsInUse(names) {
 		out = append(out, checkShell(t, in.Getenv))
@@ -207,6 +209,34 @@ func (s *Instances) checkAccounts(names []domain.Name) []Check {
 				Fix:    fmt.Sprintf("ai-instances run %s (%s)", borrowing[0], t.Login),
 			})
 		}
+	}
+	return out
+}
+
+// checkShares reports instances that do not load the instructions of their
+// original, when the original has some. That can be on purpose, so it is
+// only information.
+func (s *Instances) checkShares(names []domain.Name) []Check {
+	var out []Check
+	for _, t := range domain.Tools {
+		if t.Share == "" {
+			continue
+		}
+		var without []domain.Name
+		for _, n := range names {
+			if n.Tool() == t && !s.Configs.Shares(n) {
+				without = append(without, n)
+			}
+		}
+		if len(without) == 0 || !s.Configs.FileExists(filepath.Join(s.configDir(t.MainName()), t.Share)) {
+			continue
+		}
+		out = append(out, Check{
+			Status: CheckInfo,
+			Title:  fmt.Sprintf("Not loading your %s: %s", t.SharePath(), joinNames(without, ", ")),
+			Detail: fmt.Sprintf("%s reads it only in the original. An instance loads it through the line %s in its own %s.", t.Label, t.ShareLine(), t.Share),
+			Fix:    fmt.Sprintf("ai-instances share %s", joinNames(without, " ")),
+		})
 	}
 	return out
 }

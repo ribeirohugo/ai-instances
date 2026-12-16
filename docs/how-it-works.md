@@ -36,6 +36,7 @@ Because launchers call the AI **by name**, they keep working after every update,
 | Account shown by `ls` | Email and organization | GitHub user name | Only whether it is logged in |
 | Copied by `--copy-config` | `CLAUDE.md`, `settings.json`, `keybindings.json`, `skills/`, `agents/`, `commands/` | `copilot-instructions.md`, `settings.json`, `lsp-config.json`, `instructions/`, `skills/`, `agents/`, `hooks/` | `AGENTS.md`, `config.toml`, `prompts/`, `skills/`, `rules/` |
 | Name badge | Status line and startup message | Status line and startup message | Not available |
+| Original's instructions | Loaded through `@~/.claude/CLAUDE.md` in the instance's `CLAUDE.md` (`share`, on by default) | Not available | Not available |
 | Plan usage in the desktop app | Yes | No | No |
 
 **Copilot logins.** The keychain entry is per GitHub user, not per folder. That has three consequences:
@@ -158,7 +159,8 @@ The app reimplements nothing. Each feature maps to a CLI call or a command of th
 | Feature | Under the hood |
 |---|---|
 | List | `ai-instances ls -a --size --json` (originals, instances and removed ones, in one run) |
-| Create / clone | `create <name> [--copy-config \| --from <x>] [--no-badge]`, `clone` |
+| Create / clone | `create <name> [--copy-config \| --from <x>] [--no-badge] [--no-share]`, `clone` |
+| Shared instructions | `share <name>`, `unshare <name>` |
 | Rename / delete | `rename <old> <new>`, `rm <name>... [--purge --yes]` |
 | Restore / prune | `create <name>` (reuses the kept folder), `prune --yes` |
 | Shell lines | `env <name> --shell <powershell\|cmd\|sh>` |

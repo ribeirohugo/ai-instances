@@ -3,14 +3,16 @@
 Everything `ai-instances` can do. Run `ai-instances <command> --help` for the same information in your terminal.
 
 ```
-ai-instances create <name> [--copy-config | --from <name>] [--force] [--no-badge]
-ai-instances clone <src> <new> [--force] [--no-badge]
+ai-instances create <name> [--copy-config | --from <name>] [--force] [--no-badge] [--no-share]
+ai-instances clone <src> <new> [--force] [--no-badge] [--no-share]
 ai-instances ls [-a] [-q] [-s] [--json]
 ai-instances run <name> [args...]
 ai-instances inspect <name> [--json]
 ai-instances rename <old> <new>
 ai-instances rm <name>... | --all [--purge] [--yes]
 ai-instances prune [--yes]
+ai-instances share <name>... | --all
+ai-instances unshare <name>... | --all
 ai-instances env [<name>] [--unset] [--shell sh|powershell|cmd]
 ai-instances sessions [ls] [<name>] [-a] [-s <text>] [-p <folder> | --here] [-n <count>] [--json]
 ai-instances sessions show <name> <id> [--tools] [--thinking] [--full] [--json]
@@ -22,7 +24,7 @@ ai-instances self status | install | uninstall
 ai-instances help | version
 ```
 
-**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`env`](#env) · [`sessions`](#sessions) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
+**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`share`](#share--unshare) · [`env`](#env) · [`sessions`](#sessions) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
 **Also:** [Aliases](#aliases) · [Names](#names) · [Originals](#originals) · [Environment variables](#environment-variables) · [JSON output](#json-output)
 
 ---
@@ -45,6 +47,7 @@ ai-instances create codex-client-b --from codex-client-a
 | `--from <name>` | Copy the same items from another instance of the same AI instead |
 | `-f`, `--force` | Rewrite the launcher if it already exists |
 | `--no-badge` | Don't show the instance name inside the AI (see [name badge](#name-badge)) |
+| `--no-share` | Claude Code: don't load your original's `~/.claude/CLAUDE.md` (see [`share`](#share--unshare)) |
 
 If a config folder kept by an earlier `rm` exists for that name, `create` reuses it, which restores the instance.
 
@@ -61,13 +64,17 @@ For Claude Code and Copilot, unless you pass `--no-badge`, `create` adds two set
 
 `rename` and `clone` keep the name in these settings up to date.
 
+#### Shared instructions
+
+A new Claude Code instance loads your original's `~/.claude/CLAUDE.md`, unless you pass `--no-share`: `create` puts the line `@~/.claude/CLAUDE.md` in the instance's own `CLAUDE.md`. With `--copy-config`, that file is then loaded rather than copied, so its instructions don't appear twice. A config folder kept by an earlier `rm` is reused as it is. See [`share`](#share--unshare).
+
 ### `clone`
 
 ```sh
 ai-instances clone <src> <new>
 ```
 
-Creates `<new>` with the setup of `<src>`, exactly like `create <new> --from <src>`. `clone copilot copilot-new` copies your original. Both must be the same AI. Logins and history are never copied. Takes `--force` and `--no-badge`.
+Creates `<new>` with the setup of `<src>`, exactly like `create <new> --from <src>`. `clone copilot copilot-new` copies your original. Both must be the same AI. Logins and history are never copied. Takes `--force`, `--no-badge` and `--no-share`.
 
 ### `ls`
 
@@ -157,6 +164,18 @@ ai-instances prune [--yes]
 ```
 
 Deletes the config folders kept by earlier `rm`s. It asks first (`-y` skips the question), and it only deletes folders that carry the `.ai-instance` tag.
+
+### `share` / `unshare`
+
+```sh
+ai-instances share claude-work         # load ~/.claude/CLAUDE.md in claude-work
+ai-instances share --all               # in every Claude Code instance
+ai-instances unshare claude-work       # stop loading it
+```
+
+With `CLAUDE_CONFIG_DIR` set, Claude Code no longer reads your `~/.claude/CLAUDE.md`, so an instance does not get the instructions you gave your original. `share` puts the line `@~/.claude/CLAUDE.md` at the top of the instance's own `CLAUDE.md`, creating the file if needed. Claude Code then loads your original's file as well, so you edit it in one place and every instance that shares it follows. `unshare` takes the line out again, and deletes the file if nothing else is left in it. The rest of the instance's `CLAUDE.md` is never changed.
+
+New Claude Code instances share by default. `inspect` and `doctor` say which instances don't share. Copilot and Codex can't load another file from theirs: use `--copy-config` for them.
 
 ### `env`
 
@@ -377,11 +396,12 @@ Set **by launchers**, for the AI and your own scripts:
   "account": "me@acme.dev",
   "org": "Acme Inc.",
   "lastUsed": "2026-12-11T14:52:00.000Z",
-  "sizeBytes": 31000460
+  "sizeBytes": 31000460,
+  "shares": true
 }
 ```
 
-`main` is `true` for originals. `account` is an email or a GitHub user name, and `org` an organization or a GitHub host other than github.com. Both are `null` when unknown, which can happen with `loggedIn` `true` (Codex).
+`main` is `true` for originals. `account` is an email or a GitHub user name, and `org` an organization or a GitHub host other than github.com. Both are `null` when unknown, which can happen with `loggedIn` `true` (Codex). `shares` says whether the instance loads its original's `~/.claude/CLAUDE.md`. It is left out for originals and for AIs that can't share.
 
 `ls --json` prints an array of the same objects, without `sizeBytes` unless you pass `-s`. A removed instance (`ls -a`) has `"command": null` and no launchers. `lastUsed` is RFC 3339, or `null` if the instance was never started.
 

@@ -511,7 +511,7 @@ func TestCopyNeverCopiesLogins(t *testing.T) {
 	s.write(filepath.Join(main, ".credentials.json"), "secret")
 	s.write(filepath.Join(main, "history.jsonl"), "history")
 	s.write(filepath.Join(main, ".claude.json"), "state")
-	out := s.cli("create", "claude-work", "--copy-config").ok(t).out
+	out := s.cli("create", "claude-work", "--copy-config", "--no-share").ok(t).out
 	contains(t, out, "copied CLAUDE.md")
 	w := filepath.Join(s.idir, "claude-work")
 	mustExist(t, filepath.Join(w, "CLAUDE.md"))
@@ -519,6 +519,91 @@ func TestCopyNeverCopiesLogins(t *testing.T) {
 	mustNotExist(t, filepath.Join(w, ".credentials.json"))
 	mustNotExist(t, filepath.Join(w, "history.jsonl"))
 	mustNotExist(t, filepath.Join(w, ".claude.json"))
+}
+
+func TestCreateSharesOriginalInstructions(t *testing.T) {
+	s := newSandbox(t)
+	out := s.cli("create", "claude-work").ok(t).out
+	contains(t, out, "loads your ~/.claude/CLAUDE.md")
+	f := filepath.Join(s.idir, "claude-work", "CLAUDE.md")
+	if got := s.read(f); got != "@~/.claude/CLAUDE.md\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+	contains(t, s.cli("inspect", "claude-work", "--json").ok(t).out, `"shares": true`)
+	notContains(t, s.cli("inspect", "claude", "--json").ok(t).out, `"shares"`)
+
+	// Copying from the original loads its CLAUDE.md instead of copying it.
+	s.write(filepath.Join(s.home, ".claude", "CLAUDE.md"), "be brief")
+	out = s.cli("create", "claude-copy", "--copy-config").ok(t).out
+	notContains(t, out, "copied CLAUDE.md")
+	if got := s.read(filepath.Join(s.idir, "claude-copy", "CLAUDE.md")); got != "@~/.claude/CLAUDE.md\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+
+	// A clone keeps the line once, and --no-share takes it out.
+	s.cli("clone", "claude-work", "claude-clone").ok(t)
+	if got := s.read(filepath.Join(s.idir, "claude-clone", "CLAUDE.md")); got != "@~/.claude/CLAUDE.md\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+	s.cli("clone", "claude-work", "claude-alone", "--no-share").ok(t)
+	mustNotExist(t, filepath.Join(s.idir, "claude-alone", "CLAUDE.md"))
+	contains(t, s.cli("inspect", "claude-alone", "--json").ok(t).out, `"shares": false`)
+
+	// Codex cannot import files.
+	s.cli("create", "codex-work").ok(t)
+	mustNotExist(t, filepath.Join(s.idir, "codex-work", "AGENTS.md"))
+	notContains(t, s.cli("inspect", "codex-work", "--json").ok(t).out, `"shares"`)
+}
+
+func TestShareAndUnshare(t *testing.T) {
+	s := newSandbox(t)
+	s.cli("create", "claude-work", "--no-share").ok(t)
+	f := filepath.Join(s.idir, "claude-work", "CLAUDE.md")
+	s.write(f, "# Work\nUse the work style.\n")
+	contains(t, s.cli("inspect", "claude-work").ok(t).out, "ai-instances share claude-work")
+
+	contains(t, s.cli("share", "claude-work").ok(t).out, "'claude-work' now loads your ~/.claude/CLAUDE.md")
+	if got := s.read(f); got != "@~/.claude/CLAUDE.md\n\n# Work\nUse the work style.\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+	contains(t, s.cli("share", "claude-work").ok(t).out, "already loads")
+
+	contains(t, s.cli("unshare", "claude-work").ok(t).out, "no longer loads")
+	if got := s.read(f); got != "# Work\nUse the work style.\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+
+	s.cli("create", "claude-other", "--no-share").ok(t)
+	s.cli("create", "copilot-work").ok(t)
+	out := s.cli("share", "--all").ok(t).out
+	contains(t, out, "'claude-work' now loads")
+	contains(t, out, "'claude-other' now loads")
+	notContains(t, out, "copilot-work")
+
+	contains(t, s.cli("share", "claude").fails(t).err, "your original")
+	contains(t, s.cli("share", "copilot-work").fails(t).err, "cannot load another file")
+	contains(t, s.cli("share", "claude-nope").fails(t).err, "no instance named")
+	s.cli("share").fails(t)
+	contains(t, s.cli("share", "claude-work", "--all").fails(t).err, "not both")
+}
+
+func TestDoctorShare(t *testing.T) {
+	s := newSandbox(t)
+	s.cli("create", "claude-work", "--no-share").ok(t)
+	// Nothing to share yet.
+	for _, c := range s.doctor().Checks {
+		if strings.Contains(c.Title, "CLAUDE.md") {
+			t.Fatalf("unexpected check: %+v", c)
+		}
+	}
+	s.write(filepath.Join(s.home, ".claude", "CLAUDE.md"), "be brief")
+	contains(t, s.doctor().find(t, "info", "Not loading your ~/.claude/CLAUDE.md: claude-work"), "ai-instances share claude-work")
+	s.cli("share", "claude-work").ok(t)
+	for _, c := range s.doctor().Checks {
+		if strings.Contains(c.Title, "Not loading") {
+			t.Fatalf("still reported: %+v", c)
+		}
+	}
 }
 
 func TestCloneNeverCopiesLogins(t *testing.T) {

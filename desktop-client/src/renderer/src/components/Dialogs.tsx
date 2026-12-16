@@ -150,6 +150,7 @@ function CreateDialog({ from }: { from?: string }): ReactNode {
   const source = managed.some((i) => i.name === chosen) ? chosen : (managed[0]?.name ?? '')
   const name = label ? `${toolId}-${label}` : ''
   const [badge, setBadge] = useState(true)
+  const [share, setShare] = useState(true)
   const [startAfter, setStartAfter] = useState(true)
   const [busy, submit] = useSubmit()
 
@@ -160,6 +161,8 @@ function CreateDialog({ from }: { from?: string }): ReactNode {
   if (kind === 'original') args.push('--copy-config')
   if (kind === 'instance') args.push('--from', source)
   if (tool.badge && !badge) args.push('--no-badge')
+  if (tool.share && !share) args.push('--no-share')
+  const sharePath = `~/${tool.mainDir}/${tool.share}`
 
   return (
     <Frame
@@ -167,7 +170,7 @@ function CreateDialog({ from }: { from?: string }): ReactNode {
       submitLabel={startAfter ? 'Create and open' : 'Create'}
       busy={busy}
       disabled={!!problem || (kind === 'instance' && !source)}
-      onSubmit={() => void submit(() => create({ name, source: src, badge: badge || !tool.badge }, startAfter))}
+      onSubmit={() => void submit(() => create({ name, source: src, badge: badge || !tool.badge, share: share || !tool.share }, startAfter))}
     >
       <Typography variant="body2" sx={{ color: 'text.secondary' }}>
         A new instance with its own command, login, settings and history. Log in the first time you start it.
@@ -236,7 +239,9 @@ function CreateDialog({ from }: { from?: string }): ReactNode {
         </RadioGroup>
         {kind !== 'empty' && (
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
-            Copies {tool.copies}. Logins and history are never copied.
+            Copies {tool.copies}
+            {kind === 'original' && tool.share && share ? `, except ${tool.share}, which it loads from your original instead` : ''}. Logins and
+            history are never copied.
           </Typography>
         )}
       </Box>
@@ -246,6 +251,16 @@ function CreateDialog({ from }: { from?: string }): ReactNode {
           <FormControlLabel
             control={<Checkbox size="small" checked={badge} onChange={(e) => setBadge(e.target.checked)} />}
             label={<Typography variant="body2">Show the instance name inside {tool.label} (status line and startup message)</Typography>}
+          />
+        )}
+        {tool.share && (
+          <FormControlLabel
+            control={<Checkbox size="small" checked={share} onChange={(e) => setShare(e.target.checked)} />}
+            label={
+              <Typography variant="body2">
+                Load my original <Mono>{sharePath}</Mono> too, so instructions I give my original apply here as well
+              </Typography>
+            }
           />
         )}
         <FormControlLabel

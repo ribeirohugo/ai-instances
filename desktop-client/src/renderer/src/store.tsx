@@ -114,6 +114,8 @@ interface Store {
   remove(names: string[], purge: boolean): Promise<boolean>
   restore(name: string): Promise<boolean>
   prune(): Promise<boolean>
+  /** Makes an instance load its original's instructions, or stop loading them. */
+  setShare(name: string, on: boolean): Promise<boolean>
   /** Installs or updates the ai-instances command with the copy bundled with the app. */
   installCli(): Promise<boolean>
   exec(line: string): Promise<CliRun>
@@ -595,6 +597,10 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       if (ok && view.page === 'instance') setView({ page: 'removed' })
       return ok
     },
+    setShare: (name, on) => {
+      const file = `~/${toolFor(name).mainDir}/${toolFor(name).share}`
+      return mutate(() => api.setShare(name, on), on ? `'${name}' now loads your ${file}` : `'${name}' no longer loads your ${file}`)
+    },
     installCli: async () => {
       const update = system?.cli.installAction === 'update'
       const ok = await mutate(() => api.installCli(), update ? 'Updated the ai-instances command' : 'Installed the ai-instances command')
@@ -603,7 +609,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
     exec: async (line) => {
       const run = await api.exec(line)
-      if (/^(create|add|new|rename|mv|clone|cp|rm|remove|prune)$/.test(run.args[0] ?? '')) void refresh()
+      if (/^(create|add|new|rename|mv|clone|cp|rm|remove|prune|share|unshare)$/.test(run.args[0] ?? '')) void refresh()
       return run
     }
   }

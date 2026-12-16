@@ -231,7 +231,7 @@ Deep dive: **[How it works →](docs/how-it-works.md)**
 
 | Command | What it does |
 |---|---|
-| `create <name>` | Create an instance, e.g. `claude-work` or `copilot-work`. Options: `--copy-config`, `--from <name>`, `--no-badge`, `--force` |
+| `create <name>` | Create an instance, e.g. `claude-work` or `copilot-work`. Options: `--copy-config`, `--from <name>`, `--no-badge`, `--no-share`, `--force` |
 | `clone <src> <new>` | New instance with the config of another one of the same AI (no login or history) |
 | `ls` | List instances and originals, AI by AI. Options: `-a` (also removed ones), `-s` (sizes), `-q` (names only), `--json` |
 | `run <name> [args…]` | Start an instance. Extra arguments go to the AI, e.g. `run claude-work -c` |
@@ -239,6 +239,7 @@ Deep dive: **[How it works →](docs/how-it-works.md)**
 | `rename <old> <new>` | Rename the command and move the config folder |
 | `rm <name>…` | Remove the commands but keep the config folders. `--purge` deletes them too, `--all` takes every instance |
 | `prune` | Delete config folders kept by earlier `rm`s |
+| `share <name>…` | Claude Code: load your `~/.claude/CLAUDE.md` in an instance too (new instances do by default). `unshare` stops it, `--all` takes every instance |
 | `env <name>` | Print the line that points the plain command at an instance in the current shell |
 | `sessions [<name>]` | List, search, read (`show`), continue (`resume`) and delete (`rm`) the conversations of Claude Code, Copilot and Codex instances. `resume` opens the session in the folder it ran in |
 | `doctor` | Check the setup and say how to fix it: AIs and launchers on `PATH`, stale launchers, two instances on one account, variables that override logins |

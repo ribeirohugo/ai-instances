@@ -23,7 +23,13 @@ type Instance struct {
 	LastUsed time.Time
 	// SizeBytes is the size of the config folder; only filled by inspect.
 	SizeBytes int64
+	// Shares is true when the instance loads its AI's SharePath. Always
+	// false for originals and AIs without Share.
+	Shares bool
 }
+
+// CanShare reports whether the instance can load its original's instructions.
+func (i Instance) CanShare() bool { return !i.Main && i.Name.Tool().Share != "" }
 
 // Command is the command that starts the instance, or "" when removed.
 func (i Instance) Command() string {
@@ -56,6 +62,8 @@ var (
 	ErrOtherTool = errors.New("not the same AI")
 	// ErrToolMissing means the AI's command is not on PATH.
 	ErrToolMissing = errors.New("the AI is not on PATH")
+	// ErrUnsupported means the AI cannot do what was asked.
+	ErrUnsupported = errors.New("not supported by the AI")
 	// ErrAborted means the user did not confirm.
 	ErrAborted = errors.New("aborted, nothing deleted")
 )

@@ -37,7 +37,7 @@ go run ./cmd/ai-instances self install
 
 | Command                     | What it does                                                            |
 |-----------------------------|-------------------------------------------------------------------------|
-| `create <name>`             | Create an instance, e.g. `copilot-work` (`--copy-config`, `--from <name>`, `--force`, `--no-badge`) |
+| `create <name>`             | Create an instance, e.g. `copilot-work` (`--copy-config`, `--from <name>`, `--force`, `--no-badge`, `--no-share`) |
 | `clone <src> <new>`         | Create `<new>` with the config of `<src>` (no login/history)            |
 | `ls`                        | List instances and originals (`-a` removed too, `-q` names, `--json`)   |
 | `inspect <name>`            | Details: command, config, account, size, last use (`--json`)            |
@@ -45,6 +45,7 @@ go run ./cmd/ai-instances self install
 | `rename <old> <new>`        | Rename an instance, config folder included                              |
 | `rm <name>...`              | Remove commands; config kept unless `--purge` (`-y` to not ask); `--all` for every instance |
 | `prune`                     | Delete config folders of removed instances (`-y`)                       |
+| `share <name>...`           | Load `~/.claude/CLAUDE.md` in Claude Code instances (`unshare`, `--all`) |
 | `env <name>`                | Print the line that points the plain command in this shell at an instance (`-u`, `--shell sh\|powershell\|cmd`) |
 | `version`                   | Print the version (`--json`)                                            |
 | `self status`               | Show the installed `ai-instances` and if it is older (`--json`)     |

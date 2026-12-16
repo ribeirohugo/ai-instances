@@ -151,6 +151,7 @@ describe('shared rules match the CLI', () => {
     expect(field('ConfigEnv')).toEqual(TOOLS.map((t) => t.configEnv))
     expect(field('MainDir')).toEqual(TOOLS.map((t) => t.mainDir))
     expect(field('LoginNote')).toEqual(TOOLS.map((t) => t.loginNote).filter(Boolean))
+    expect(field('Share')).toEqual(TOOLS.map((t) => t.share).filter(Boolean))
   })
 })
 
