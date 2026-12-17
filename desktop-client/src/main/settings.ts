@@ -3,6 +3,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
+import { isSessionMessage } from '../shared/planSession'
 import { DEFAULT_SETTINGS, type AppSettings } from '../shared/types'
 
 const isString = (v: unknown): boolean => typeof v === 'string'
@@ -21,7 +22,9 @@ const VALID: Record<keyof AppSettings, (v: unknown) => boolean> = {
   showBackground: isBoolean,
   checkUsage: isBoolean,
   checkUpdates: isBoolean,
-  downloadUpdates: isBoolean
+  downloadUpdates: isBoolean,
+  sessionMessage: isSessionMessage,
+  autoStartSession: isBoolean
 }
 const KEYS = Object.keys(VALID) as (keyof AppSettings)[]
 

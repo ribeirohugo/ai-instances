@@ -23,6 +23,7 @@ What differs between AIs is in a few places:
 | Commands the app can run for an instance | `src/shared/actions.ts` (a fixed list; the UI only sends an id) |
 | Config folders and the files that tell the last use | `src/main/paths.ts` |
 | Login checks, and plan usage for Claude Code | `src/main/account.ts` |
+| Starting the 5-hour session of a Claude plan, on a click or automatically | `src/main/planSession.ts`, `src/shared/planSession.ts` |
 | Telling which AI a process is | `src/main/processes.ts` |
 
 Login checks and actions put back the modified time of the files that tell an
@@ -94,6 +95,7 @@ src/
   main/          Electron main process
     cli.ts         finds, runs and installs the ai-instances command
     account.ts     login status of each AI, and plan usage
+    planSession.ts starts the 5-hour session of a Claude plan
     codexStatus.ts reads `codex login status`
     actions.ts     runs the commands of src/shared/actions.ts
     paths.ts       folders, files and environment of an instance

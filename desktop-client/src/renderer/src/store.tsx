@@ -18,13 +18,13 @@ import { DEFAULT_SETTINGS, NO_UPDATE } from '../../shared/types'
 import { actionCommand, getAction, type ActionId } from '../../shared/actions'
 import { toolFor } from '../../shared/names'
 import { api } from './api'
-import { cleanError } from './format'
+import { cleanError, untilTime } from './format'
 import { loadUsage, mergeUsage, needsUsage, saveUsage, usageOwner, type KnownUsage } from './usage'
 
 /** overview, actions, shell, inspect, or the name of a config file. */
 export type InstanceTab = string
 
-export const SETTINGS_TABS = ['appearance', 'terminal', 'command-line', 'updates', 'privacy', 'backup', 'about'] as const
+export const SETTINGS_TABS = ['appearance', 'terminal', 'command-line', 'claude-session', 'updates', 'privacy', 'backup', 'about'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 export type View =
@@ -42,6 +42,8 @@ export type DialogState =
   | { kind: 'start'; name: string }
   | { kind: 'prune' }
   | { kind: 'action'; name: string; action: ActionId }
+  /** It is not known whether a 5-hour session is running, because of `reason`. */
+  | { kind: 'start-session'; name: string; reason: string }
   | null
 
 export type Severity = 'success' | 'error' | 'info' | 'warning'
@@ -108,6 +110,12 @@ interface Store {
    * that need confirming open their dialog unless `confirmed`.
    */
   runAction(name: string, action: ActionId, confirmed?: boolean): Promise<boolean>
+  /**
+   * Starts the 5-hour session of an instance's plan with a tiny message,
+   * unless one is running. When that cannot be checked it asks first, unless
+   * `confirmed`.
+   */
+  startPlanSession(name: string, confirmed?: boolean): Promise<boolean>
   create(options: CreateOptions, startAfter: boolean): Promise<boolean>
   clone(source: string, name: string): Promise<boolean>
   rename(oldName: string, newName: string): Promise<boolean>
@@ -147,6 +155,8 @@ function errorText(run: CliRun): string {
 }
 
 const MAX_RUNS = 300
+/** Key in `actionsBusy` of starting a 5-hour session: `<name>:start-session`. */
+export const START_SESSION = 'start-session'
 /**
  * How often the login of running instances is checked (a /login or /logout
  * inside a session), and the usage of all when it is old or could not be read.
@@ -524,6 +534,37 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     [notify, recheck, refreshRunning]
   )
 
+  const startPlanSession = useCallback(
+    async (name: string, confirmed = false): Promise<boolean> => {
+      const key = `${name}:${START_SESSION}`
+      setActionsBusy((b) => ({ ...b, [key]: true }))
+      try {
+        const r = await api.startPlanSession(name, confirmed)
+        switch (r.outcome) {
+          case 'unknown':
+            setDialog({ kind: 'start-session', name, reason: r.reason })
+            return false
+          case 'failed':
+            notify(`The session was not started: ${r.reason}`, 'error')
+            return false
+          case 'running':
+            notify(`${name} already has a session running${r.resetsAt ? `, which resets ${untilTime(r.resetsAt)}` : ''}. Nothing was sent.`, 'info')
+            break
+          case 'started':
+            notify(`Started the 5-hour session of ${name}`, 'success')
+        }
+        await recheck(name)
+        return true
+      } catch (err) {
+        notify(cleanError(err), 'error')
+        return false
+      } finally {
+        setActionsBusy((b) => ({ ...b, [key]: false }))
+      }
+    },
+    [notify, recheck]
+  )
+
   const store: Store = {
     system,
     instances,
@@ -574,6 +615,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
 
     start,
     runAction,
+    startPlanSession,
     create: async (options, startAfter) => {
       const ok = await mutate(() => api.create(options), `Created instance '${options.name}'`)
       if (ok && startAfter) await start(options.name)

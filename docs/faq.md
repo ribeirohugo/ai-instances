@@ -37,7 +37,7 @@ ai-instances is meant for keeping accounts you're entitled to apart, for example
 <details>
 <summary><b>Does it send any data anywhere?</b></summary>
 
-The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry. It makes two requests on its own: the plan usage check of Claude Code instances, sent to `api.anthropic.com`, and the update check, which asks GitHub for the latest release. You can turn each off in **Settings → Privacy**. Commands of an AI that you run from the app, such as Codex's `doctor`, may go online themselves. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
+The CLI never uses the network. The install scripts download a release from GitHub, and that's all. The desktop app has no telemetry. It makes two requests on its own: the plan usage check of Claude Code instances, sent to `api.anthropic.com`, and the update check, which asks GitHub for the latest release. You can turn each off in **Settings → Privacy**. Commands of an AI that you run from the app, such as Codex's `doctor`, may go online themselves. So does [starting a Claude session](desktop-app.md#starting-the-5-hour-session), which is only automatic if you turn that on. Details in [SECURITY.md](../SECURITY.md#how-credentials-are-handled).
 
 </details>
 
@@ -186,7 +186,7 @@ Only Claude Code's can be read by the app. For Copilot, type `/usage` in a sessi
 <details>
 <summary><b>An instance shows "access token expired"</b></summary>
 
-The app never renews tokens itself, because doing so could log out a running session. Start the instance once and the status updates.
+The app never renews tokens itself, because doing so could log out a running session. Start the instance once and the status updates. **Start 5-hour session** also has Claude Code renew it.
 
 </details>
 

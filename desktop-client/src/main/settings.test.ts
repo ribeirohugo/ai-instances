@@ -16,7 +16,9 @@ const CUSTOM: AppSettings = {
   showBackground: true,
   checkUsage: false,
   checkUpdates: false,
-  downloadUpdates: true
+  downloadUpdates: true,
+  sessionMessage: 'good morning',
+  autoStartSession: true
 }
 
 function file(settings: unknown, extra: Record<string, unknown> = {}): string {
@@ -36,6 +38,17 @@ describe('SettingsStore', () => {
     const path = join(dir, 'old.json')
     writeFileSync(path, JSON.stringify({ theme: 'light', checkUsage: false }))
     expect(new SettingsStore(path).get()).toEqual({ ...DEFAULT_SETTINGS, theme: 'light', checkUsage: false })
+  })
+
+  it('never sends messages on its own unless told to', () => {
+    expect(DEFAULT_SETTINGS.autoStartSession).toBe(false)
+  })
+
+  it('keeps the last message when the new one could not start a session', () => {
+    const store = new SettingsStore(join(dir, 'message.json'))
+    store.update({ sessionMessage: 'good morning' })
+    for (const sessionMessage of ['', '  ', '/usage', 'x'.repeat(201)]) store.update({ sessionMessage })
+    expect(store.get().sessionMessage).toBe('good morning')
   })
 
   it('ignores unknown settings, invalid values and files that are not settings', () => {

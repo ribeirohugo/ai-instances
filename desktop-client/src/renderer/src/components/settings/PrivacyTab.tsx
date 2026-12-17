@@ -4,7 +4,7 @@ import { Card, SettingSwitch } from './parts'
 
 export function PrivacyTab(): ReactNode {
   return (
-    <Card title="Network" description="The app has no telemetry. These are the only requests it makes on its own: turn both off to keep it offline.">
+    <Card title="Network" description="The app has no telemetry. These are the only requests it makes on its own: turn both off to keep it offline. Starting Claude sessions automatically, off by default, needs the first one.">
       <SettingSwitch
         name="checkUsage"
         label="Check plan usage"

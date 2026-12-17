@@ -8,9 +8,11 @@ import type {
   CreateOptions,
   EnvShell,
   LoginStatus,
+  PlanUsage,
   SessionQuery,
   SettingsImport,
   StartOptions,
+  StartSessionResult,
   SystemInfo
 } from '../shared/types'
 import { checkLogin, checkUsage, usageOff } from './account'
@@ -18,6 +20,7 @@ import { runAction } from './actions'
 import { Cli, splitArgs, toolVersion } from './cli'
 import { createInstaller } from './installer'
 import { binDir, configDir, home, isMac, isWindows, launcherPath } from './paths'
+import { AutoSessions, startPlanSession } from './planSession'
 import { getRunning, stopProcessWorker } from './processes'
 import { exportSettings, readSettingsFile, SettingsStore } from './settings'
 import { hasWindowsTerminal, openTerminal } from './terminal'
@@ -51,6 +54,20 @@ const updater: Updater = new Updater({
 })
 
 let knownNames: string[] = []
+/** The instances and originals in the last list. */
+let activeNames: string[] = []
+
+/** Checked here, not only in the UI: with the setting off, no token is read and nothing is sent. */
+const readUsage = async (name: string): Promise<PlanUsage> => (settings.get().checkUsage ? checkUsage(name) : usageOff())
+
+const startSession = (name: string, force: boolean): Promise<StartSessionResult> =>
+  startPlanSession(cli, name, { force, message: settings.get().sessionMessage, readUsage })
+
+const autoSessions = new AutoSessions({
+  settings: () => settings.get(),
+  names: () => activeNames,
+  start: (name) => startSession(name, false)
+})
 let systemInfo: Promise<SystemInfo> | null = null
 
 async function loadSystemInfo(): Promise<SystemInfo> {
@@ -128,6 +145,7 @@ function applySettings(patch: Partial<AppSettings>): AppSettings {
   if (next.cliPath !== before.cliPath) systemInfo = null
   // Just turned on: check now, not in a few hours.
   if ((next.checkUpdates && !before.checkUpdates) || (next.downloadUpdates && !before.downloadUpdates)) updater.start()
+  if ((next.autoStartSession && !before.autoStartSession) || (next.checkUsage && !before.checkUsage)) autoSessions.reset()
   return next
 }
 
@@ -157,6 +175,7 @@ function registerIpc(): void {
   ipcMain.handle('instances:list', async () => {
     const list = await cli.list()
     knownNames = list.filter((i) => !i.removed && !i.main).map((i) => i.name)
+    activeNames = list.filter((i) => !i.removed).map((i) => i.name)
     return list
   })
 
@@ -177,12 +196,9 @@ function registerIpc(): void {
     return result
   })
 
-  // Checked here, not only in the UI: with the setting off, no token is read and nothing is sent.
-  ipcMain.handle('account:usage', (_e, name: string) => {
-    const target = assertTarget(name)
-    if (!settings.get().checkUsage) return usageOff()
-    return checkUsage(target)
-  })
+  ipcMain.handle('account:usage', (_e, name: string) => readUsage(assertTarget(name)))
+
+  ipcMain.handle('account:startSession', (_e, name: string, force: unknown) => startSession(assertTarget(name), force === true))
 
   ipcMain.handle('instances:create', (_e, o: CreateOptions) => {
     const args = ['create', assertName(o.name)]
@@ -461,6 +477,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc()
     createWindow()
     updater.start()
+    autoSessions.start()
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })

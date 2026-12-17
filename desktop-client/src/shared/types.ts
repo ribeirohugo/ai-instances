@@ -80,10 +80,21 @@ export interface PlanUsage {
   rejected: boolean
   /** The check failed for a reason that may be gone soon (offline, expired access token): try again before long. */
   retry: boolean
+  /** It failed because the access token expired, which Claude Code renews when it runs. */
+  expired?: boolean
   checkedAt: number
   /** When the numbers were read; null when there are none. */
   measuredAt: number | null
 }
+
+/** What starting the 5-hour session of an instance's plan did. */
+export type StartSessionResult =
+  | { outcome: 'started' }
+  /** One was running already, so nothing was sent. */
+  | { outcome: 'running'; resetsAt: string | null }
+  /** It could not be checked, so nothing was sent. */
+  | { outcome: 'unknown'; reason: string }
+  | { outcome: 'failed'; reason: string }
 
 /** Instance name -> process ids of its AI's processes. */
 export type RunningMap = Record<string, number[]>
@@ -161,11 +172,16 @@ export interface AppSettings {
   checkUsage: boolean
   /**
    * Look for a new version of the app on GitHub, at start and a few times a day.
-   * With this and checkUsage off, the app makes no network requests on its own.
+   * With this and checkUsage off, the app makes no network requests on its own
+   * (autoStartSession needs checkUsage).
    */
   checkUpdates: boolean
   /** Download a new version as soon as it is found. Installing it is always up to the user. */
   downloadUpdates: boolean
+  /** What to send to start the 5-hour session of a Claude plan. */
+  sessionMessage: string
+  /** Send it without being asked when no session is running, for every Claude Code instance. Uses tokens. */
+  autoStartSession: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -176,7 +192,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   showBackground: false,
   checkUsage: true,
   checkUpdates: true,
-  downloadUpdates: false
+  downloadUpdates: false,
+  sessionMessage: 'hi',
+  autoStartSession: false
 }
 
 /** What importing a settings file did. */
@@ -319,6 +337,11 @@ export interface Api {
   checkLogin(names: string[]): Promise<Record<string, LoginStatus>>
   /** Plan usage from Anthropic's server. Also confirms the login is still accepted. No tokens. */
   checkUsage(name: string): Promise<PlanUsage>
+  /**
+   * Starts the plan's 5-hour session with a tiny message, unless one is
+   * running. `force` sends it also when that cannot be checked. Uses tokens.
+   */
+  startPlanSession(name: string, force: boolean): Promise<StartSessionResult>
   create(options: CreateOptions): Promise<CliRun>
   clone(source: string, name: string): Promise<CliRun>
   rename(oldName: string, newName: string): Promise<CliRun>

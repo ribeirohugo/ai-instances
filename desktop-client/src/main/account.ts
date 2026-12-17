@@ -1,5 +1,5 @@
 // Login status and plan usage of an instance. Neither check sends a prompt to
-// a model, so neither uses tokens.
+// a model, so neither uses tokens (starting a session does: planSession.ts).
 //
 // Login, without a network call:
 //   Claude Code  `claude auth status --json` with the instance's config
@@ -264,7 +264,7 @@ async function fetchUsage(name: string): Promise<PlanUsage> {
   let token = await readToken(dir)
   if (!token) return usageResult({ retry: true, error: 'No Claude subscription login in this instance.' })
   if (token.expiresAt !== null && token.expiresAt < Date.now() + 60_000) {
-    return usageResult({ retry: true, error: 'The access token expired. Claude Code renews it the next time this instance runs.' })
+    return usageResult({ retry: true, expired: true, error: 'The access token expired. Claude Code renews it the next time this instance runs.' })
   }
   try {
     let r = await request(token.accessToken)
@@ -296,6 +296,11 @@ export function usageOff(): PlanUsage {
 
 const usageCache = new Map<string, PlanUsage>()
 const usageInFlight = new Map<string, Promise<PlanUsage>>()
+
+/** Makes the next check ask the server, for when the last answer is known to be old. */
+export function forgetUsage(name: string): void {
+  usageCache.delete(name)
+}
 
 /**
  * Plan usage of one instance. Answers from a short cache when asked again
