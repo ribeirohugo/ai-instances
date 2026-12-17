@@ -46,6 +46,7 @@ go run ./cmd/ai-instances self install
 | `rm <name>...`              | Remove commands; config kept unless `--purge` (`-y` to not ask); `--all` for every instance |
 | `prune`                     | Delete config folders of removed instances (`-y`)                       |
 | `share <name>...`           | Load `~/.claude/CLAUDE.md` in Claude Code instances (`unshare`, `--all`) |
+| `hi <name>...`              | Start the 5-hour session of a Claude plan, if none is running (`--all`, `--message`, `--force`) |
 | `env <name>`                | Print the line that points the plain command in this shell at an instance (`-u`, `--shell sh\|powershell\|cmd`) |
 | `version`                   | Print the version (`--json`)                                            |
 | `self status`               | Show the installed `ai-instances` and if it is older (`--json`)     |

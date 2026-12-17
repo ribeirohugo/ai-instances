@@ -1,6 +1,9 @@
 package cli
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/spf13/cobra"
 
 	"github.com/ribeirohugo/ai-instances/core/internal/domain"
@@ -57,6 +60,13 @@ func (a *App) completeRun(_ *cobra.Command, args []string, _ string) ([]cobra.Co
 		return a.names(nameSet{main: true}, nil), cobra.ShellCompDirectiveNoFileComp
 	}
 	return nil, cobra.ShellCompDirectiveDefault
+}
+
+// completeHi completes the instances that have a 5-hour session to start.
+func (a *App) completeHi(_ *cobra.Command, args []string, _ string) ([]cobra.Completion, cobra.ShellCompDirective) {
+	out := a.names(nameSet{main: true}, args)
+	out = slices.DeleteFunc(out, func(c cobra.Completion) bool { return !strings.HasPrefix(c, "claude") })
+	return out, cobra.ShellCompDirectiveNoFileComp
 }
 
 // completePrefixes starts the name of a new instance: claude-, copilot-...
@@ -116,6 +126,8 @@ func (a *App) wireCompletion(root *cobra.Command) {
 			c.ValidArgsFunction = a.completeNames(nameSet{}, 1)
 		case "rm", "share", "unshare":
 			c.ValidArgsFunction = a.completeNames(nameSet{}, -1)
+		case "hi":
+			c.ValidArgsFunction = a.completeHi
 		case "run":
 			c.ValidArgsFunction = a.completeRun
 		case "sessions":

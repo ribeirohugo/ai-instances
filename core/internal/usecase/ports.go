@@ -6,6 +6,8 @@ package usecase
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ribeirohugo/ai-instances/core/internal/domain"
@@ -128,12 +130,32 @@ type SessionStore interface {
 	Delete(tool *domain.Tool, configDir string, s domain.Session) ([]string, error)
 }
 
+// Output is what a finished run of an AI printed.
+type Output struct {
+	Code   int
+	Stdout string
+	Stderr string
+}
+
+// problem is the first line it printed, to say why it failed.
+func (o Output) problem() string {
+	for _, text := range []string{o.Stdout, o.Stderr} {
+		if line, _, _ := strings.Cut(strings.TrimSpace(text), "\n"); line != "" {
+			return strings.TrimSpace(line)
+		}
+	}
+	return fmt.Sprintf("the AI ended with exit code %d", o.Code)
+}
+
 // Runner starts the AIs.
 type Runner interface {
 	// Find returns the path of the AI's command on PATH.
 	Find(tool *domain.Tool) (path string, ok bool)
 	// Run starts the AI with args and waits for it; it returns its exit code.
 	Run(ctx context.Context, target RunTarget, args []string) (int, error)
+	// Output runs the AI in the background with stdin as its input, and
+	// returns what it printed. A non-zero exit code is not an error.
+	Output(ctx context.Context, target RunTarget, args []string, stdin string) (Output, error)
 }
 
 // Confirm asks the user to type expected to go on.

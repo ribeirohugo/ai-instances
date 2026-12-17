@@ -38,6 +38,10 @@ func errMain(t *domain.Tool, action string) error {
 		"'%s' is your original %s (~/%s); ai-instances does not %s it", t.ID, t.Label, t.MainDir, action)
 }
 
+func errToolMissing(t *domain.Tool) error {
+	return domain.Errorf(domain.ErrToolMissing, "%s is not on PATH. Install %s first: %s", t.ID, t.Label, t.InstallURL)
+}
+
 // sameTool refuses to mix AIs: their config files are not the same.
 func sameTool(a, b domain.Name, action string) error {
 	if a.Tool() == b.Tool() {
@@ -136,7 +140,7 @@ func (s *Instances) Create(in CreateInput) (*CreateResult, error) {
 	}
 	tool := name.Tool()
 	if !s.available(tool) {
-		return nil, domain.Errorf(domain.ErrToolMissing, "%s is not on PATH. Install %s first: %s", tool.ID, tool.Label, tool.InstallURL)
+		return nil, errToolMissing(tool)
 	}
 	if existing := s.Launchers.Existing(name); len(existing) > 0 && !in.Force {
 		if s.Launchers.IsManaged(existing[0]) {
@@ -592,8 +596,7 @@ func (s *Instances) Run(ctx context.Context, raw string, args []string) (int, er
 		target = RunTarget{Tool: name.Tool(), ConfigDir: s.Configs.Dir(name), Instance: string(name)}
 	}
 	if !s.available(target.Tool) {
-		return 127, domain.Errorf(domain.ErrToolMissing, "%s is not on PATH. Install %s first: %s",
-			target.Tool.ID, target.Tool.Label, target.Tool.InstallURL)
+		return 127, errToolMissing(target.Tool)
 	}
 	return s.Runner.Run(ctx, target, args)
 }
