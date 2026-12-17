@@ -3,4 +3,4 @@
 package release
 
 // Version of ai-instances. It stays below 1.0 while it is being tested.
-var Version = "0.6.0"
+var Version = "0.7.0"
