@@ -38,6 +38,7 @@ import { TOOL_IDS, TOOLS, type ToolId } from '../../../shared/tools'
 import type { Instance, LoginStatus } from '../../../shared/types'
 import { api, isWindows, REPO_URL } from '../api'
 import { absoluteTime, cleanError, formatSize, planLabel, relativeTime, tildePath } from '../format'
+import { rich, t, tm } from '../i18n'
 import { useStore } from '../store'
 import { hasReset } from '../usage'
 import { CommandBox, EmptyState, InstanceAvatar, LoginLabel, Mono, PageHeader, StatusLabel, ToolLabel, UsageMini } from './common'
@@ -83,7 +84,7 @@ function AccountCell({ instance, login }: { instance: Instance; login: LoginStat
       </Stack>
     ) : (
       <Typography variant="body2" sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
-        Not logged in
+        {t('Not logged in')}
       </Typography>
     )
   }
@@ -98,7 +99,7 @@ function AccountCell({ instance, login }: { instance: Instance; login: LoginStat
       ) : (
         details && (
           <Typography variant="caption" sx={{ color: 'text.secondary' }} noWrap component="div">
-            {details}
+            <bdi>{details}</bdi>
           </Typography>
         )
       )}
@@ -115,15 +116,15 @@ export function CliMissing(): ReactNode {
       sx={{ mb: 2 }}
       action={
         <Button color="inherit" size="small" onClick={() => navigate({ page: 'settings', tab: 'command-line' })}>
-          Settings
+          {t('Settings')}
         </Button>
       }
     >
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {system.cli.error ?? 'ai-instances was not found'}
+        {system.cli.error ? tm(system.cli.error) : t('ai-instances was not found')}
       </Typography>
       <Typography variant="body2" sx={{ mb: 1 }}>
-        Install the command line tool, then reopen the app (or set its path in Settings):
+        {t('Install the command line tool, then reopen the app (or set its path in Settings):')}
       </Typography>
       <CommandBox
         prompt={isWindows ? 'PS>' : '$'}
@@ -178,36 +179,43 @@ export function CliInstallBanner(): ReactNode {
             }
           }}
         >
-          {busy ? 'Installing…' : action === 'update' ? 'Update' : 'Install'}
+          {busy ? t('Installing…') : action === 'update' ? t('Update') : t('Install')}
         </Button>
       }
     >
-      {action === 'update' ? (
-        <>
-          Your <Mono>ai-instances</Mono> command
-          {system.cli.installed?.version ? ` (${system.cli.installed.version})` : ''} is older than this app's. Update it to use the same version in
-          your terminal.
-        </>
-      ) : (
-        <>
-          The <Mono>ai-instances</Mono> command is not installed. Install it to manage instances from your terminal too.
-        </>
-      )}
+      {action === 'update'
+        ? rich("Your {command} command is older than this app's. Update it to use the same version in your terminal.", {
+            command: <Mono>{['ai-instances', system.cli.installed?.version].filter(Boolean).join(' ')}</Mono>
+          })
+        : rich('The {command} command is not installed. Install it to manage instances from your terminal too.', {
+            command: <Mono>ai-instances</Mono>
+          })}
     </Alert>
   )
 }
 
 function originalHint(name: string): string {
   const tool = toolFor(name)
-  return `Your original ${tool.label} (${tool.id}, ~/${tool.mainDir}). ai-instances never renames or removes it.`
+  return t('Your original {ai} ({command}, {folder}). ai-instances never renames or removes it.', {
+    ai: tool.label,
+    command: tool.id,
+    folder: `~/${tool.mainDir}`
+  })
 }
 
 /** Marks an AI's original on its details page. */
 export function OriginalChip({ name }: { name: string }): ReactNode {
   return (
     <Tooltip title={originalHint(name)}>
-      <Chip size="small" icon={<LockOutlined />} label="Original" variant="outlined" />
+      <Chip size="small" icon={<LockOutlined />} label={t('Original')} variant="outlined" />
     </Tooltip>
+  )
+}
+
+function whatIsAnInstance(): ReactNode {
+  return rich(
+    'An instance is a separate Claude Code, Copilot or Codex with its own command, e.g. {first} or {second}, so you can use two accounts side by side. Your originals stay untouched.',
+    { first: <Mono>claude-work</Mono>, second: <Mono>copilot-personal</Mono> }
   )
 }
 
@@ -279,12 +287,12 @@ export function InstancesPage(): ReactNode {
   return (
     <Box sx={{ p: 3, maxWidth: 1400 }}>
       <PageHeader
-        title="Instances"
+        title={t('Instances')}
         subtitle={
           <>
-            Independent instances of Claude Code, GitHub Copilot and Codex, each with its own login, settings and history.{' '}
+            {t('Independent instances of Claude Code, GitHub Copilot and Codex, each with its own login, settings and history.')}{' '}
             <Link component="button" variant="body2" onClick={() => void api.openExternal(`${REPO_URL}#readme`)} sx={{ verticalAlign: 'baseline' }}>
-              Learn more
+              {t('Learn more')}
             </Link>
           </>
         }
@@ -293,45 +301,45 @@ export function InstancesPage(): ReactNode {
       <CliMissing />
       <CliInstallBanner />
       {loadError && (
-        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void refreshAll()}>Retry</Button>}>
-          Could not list instances: {loadError}
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button color="inherit" size="small" onClick={() => void refreshAll()}>{t('Retry')}</Button>}>
+          {t('Could not list instances: {reason}', { reason: loadError })}
         </Alert>
       )}
 
       <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: 'wrap', mb: 2.5 }}>
         <StatCard
-          label="Instances"
+          label={t('Instances')}
           value={loading ? <Skeleton width={40} /> : managed.length}
-          hint={`Launchers in ${tildePath(system?.binDir ?? '', system?.home)}`}
+          hint={t('Launchers in {folder}', { folder: tildePath(system?.binDir ?? '', system?.home) })}
         />
-        <StatCard label="Running" value={loading ? <Skeleton width={40} /> : runningCount} hint="Detected from their processes" />
-        <StatCard label="Logged in" value={loading ? <Skeleton width={40} /> : `${loggedIn} / ${active.length}`} hint="Checked on this computer" />
-        <StatCard label="Disk usage" value={loading ? <Skeleton width={80} /> : formatSize(totalSize)} hint="Total of all config folders" />
+        <StatCard label={t('Running')} value={loading ? <Skeleton width={40} /> : runningCount} hint={t('Detected from their processes')} />
+        <StatCard label={t('Logged in')} value={loading ? <Skeleton width={40} /> : `${loggedIn} / ${active.length}`} hint={t('Checked on this computer')} />
+        <StatCard label={t('Disk usage')} value={loading ? <Skeleton width={80} /> : formatSize(totalSize)} hint={t('Total of all config folders')} />
       </Stack>
 
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1.5 }}>
         <FormControlLabel
           control={<Switch size="small" checked={onlyRunning} onChange={(e) => setOnlyRunning(e.target.checked)} />}
-          label={<Typography variant="body2">Only show running</Typography>}
+          label={<Typography variant="body2">{t('Only show running')}</Typography>}
           sx={{ ml: 0 }}
         />
         {toolsShown.length > 1 && (
-          <ToggleButtonGroup exclusive size="small" value={onlyTool} onChange={(_e, v: ToolId | 'all' | null) => v && setOnlyTool(v)} aria-label="AI">
+          <ToggleButtonGroup exclusive size="small" value={onlyTool} onChange={(_e, v: ToolId | 'all' | null) => v && setOnlyTool(v)} aria-label={t('AI')}>
             <ToggleButton value="all" sx={{ px: 1.5, py: 0.25 }}>
-              All
+              {t('All')}
             </ToggleButton>
-            {toolsShown.map((t) => (
-              <ToggleButton key={t.id} value={t.id} sx={{ px: 1.5, py: 0.25 }}>
-                {t.id}
+            {toolsShown.map((ai) => (
+              <ToggleButton key={ai.id} value={ai.id} sx={{ px: 1.5, py: 0.25 }}>
+                {ai.id}
               </ToggleButton>
             ))}
           </ToggleButtonGroup>
         )}
         {query && (
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            Filtered by “{query}” ·{' '}
+            {t('Filtered by “{text}”', { text: query })} ·{' '}
             <Link component="button" variant="body2" onClick={() => setQuery('')}>
-              clear
+              {t('clear')}
             </Link>
           </Typography>
         )}
@@ -343,19 +351,19 @@ export function InstancesPage(): ReactNode {
             startIcon={<DeleteOutlineRounded />}
             onClick={() => openDialog({ kind: 'delete', names: visibleSelected })}
           >
-            Delete {visibleSelected.length} selected
+            {t('Delete selected ({n})', { n: visibleSelected.length })}
           </Button>
         )}
-        <Tooltip title="Refresh the list, and check every login and usage again now">
+        <Tooltip title={t('Refresh the list, and check every login and usage again now')}>
           <span>
             {/* Stays enabled in a background refresh: clicking here from another window starts one, which would swallow the click. */}
-            <IconButton aria-label="Refresh" onClick={() => void refreshAll()} disabled={refreshingAll}>
+            <IconButton aria-label={t('Refresh')} onClick={() => void refreshAll()} disabled={refreshingAll}>
               <RefreshRounded fontSize="small" sx={refreshing || refreshingAll ? { animation: 'spin 1s linear infinite', '@keyframes spin': { to: { transform: 'rotate(360deg)' } } } : undefined} />
             </IconButton>
           </span>
         </Tooltip>
         <Button variant="contained" startIcon={<AddRounded />} onClick={() => openDialog({ kind: 'create' })}>
-          Create instance
+          {t('Create instance')}
         </Button>
       </Stack>
 
@@ -363,19 +371,18 @@ export function InstancesPage(): ReactNode {
         {!loading && active.length === 0 ? (
           <EmptyState
             icon={<LayersOutlined />}
-            title="No instances yet"
+            title={t('No instances yet')}
             action={
               <Button variant="contained" startIcon={<AddRounded />} onClick={() => openDialog({ kind: 'create' })}>
-                Create your first instance
+                {t('Create your first instance')}
               </Button>
             }
           >
-            An instance is a separate Claude Code, Copilot or Codex with its own command, e.g. <Mono>claude-work</Mono> or{' '}
-            <Mono>copilot-personal</Mono>, so you can use two accounts side by side. Your originals stay untouched.
+            {whatIsAnInstance()}
           </EmptyState>
         ) : !loading && rows.length === 0 ? (
-          <EmptyState icon={<SearchOffRounded />} title="No matching instances">
-            Nothing matches{onlyRunning ? ' among running instances' : ''}.
+          <EmptyState icon={<SearchOffRounded />} title={t('No matching instances')}>
+            {onlyRunning ? t('Nothing matches among running instances.') : t('Nothing matches.')}
           </EmptyState>
         ) : (
           <TableContainer>
@@ -391,18 +398,18 @@ export function InstancesPage(): ReactNode {
                       disabled={loading || selectable.length === 0}
                     />
                   </TableCell>
-                  <TableCell>{sortHeader('name', 'Name')}</TableCell>
-                  <TableCell>{sortHeader('tool', 'AI')}</TableCell>
-                  <TableCell>{sortHeader('status', 'Status')}</TableCell>
-                  <TableCell>{sortHeader('account', 'Account')}</TableCell>
+                  <TableCell>{sortHeader('name', t('Name'))}</TableCell>
+                  <TableCell>{sortHeader('tool', t('AI'))}</TableCell>
+                  <TableCell>{sortHeader('status', t('Status'))}</TableCell>
+                  <TableCell>{sortHeader('account', t('Account'))}</TableCell>
                   <TableCell>
-                    <Tooltip title="Plan usage of Claude Code, as /usage shows it. Checking it does not use tokens.">
-                      <span>{sortHeader('usage', 'Usage')}</span>
+                    <Tooltip title={t('Plan usage of Claude Code, as /usage shows it. Checking it does not use tokens.')}>
+                      <span>{sortHeader('usage', t('Usage'))}</span>
                     </Tooltip>
                   </TableCell>
-                  <TableCell>{sortHeader('lastUsed', 'Last used')}</TableCell>
-                  <TableCell align="right">{sortHeader('size', 'Size')}</TableCell>
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell>{sortHeader('lastUsed', t('Last used'))}</TableCell>
+                  <TableCell align="right">{sortHeader('size', t('Size'))}</TableCell>
+                  <TableCell align="right">{t('Actions')}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -459,7 +466,7 @@ export function InstancesPage(): ReactNode {
                                 </Typography>
                                 {i.main && (
                                   <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                    Original
+                                    {t('Original')}
                                   </Typography>
                                 )}
                               </Box>
@@ -491,17 +498,17 @@ export function InstancesPage(): ReactNode {
                           </TableCell>
                           <TableCell align="right" onClick={(e) => e.stopPropagation()} sx={{ whiteSpace: 'nowrap' }}>
                             <Stack direction="row" spacing={0.25} className="row-actions" sx={{ justifyContent: 'flex-end', transition: 'opacity .15s' }}>
-                              <Tooltip title="Open in terminal">
-                                <IconButton size="small" color="primary" onClick={() => void start(i.name)} aria-label={`Open ${i.name} in terminal`}>
+                              <Tooltip title={t('Open in terminal')}>
+                                <IconButton size="small" color="primary" onClick={() => void start(i.name)} aria-label={t('Open {name} in a terminal', { name: i.name })}>
                                   <PlayArrowRounded fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title="Open config folder">
+                              <Tooltip title={t('Open config folder')}>
                                 <IconButton size="small" onClick={() => void api.openPath(i.config).catch((e) => notify(cleanError(e), 'error'))}>
                                   <FolderOpenOutlined fontSize="small" />
                                 </IconButton>
                               </Tooltip>
-                              <Tooltip title={i.main ? 'ai-instances never removes your originals' : 'Delete'}>
+                              <Tooltip title={i.main ? t('ai-instances never removes your originals') : t('Delete')}>
                                 <span>
                                   <IconButton size="small" disabled={i.main} onClick={() => openDialog({ kind: 'delete', names: [i.name] })}>
                                     <DeleteOutlineRounded fontSize="small" />
@@ -526,19 +533,18 @@ export function InstancesPage(): ReactNode {
           sx={{ mt: 2 }}
           action={
             <Button color="inherit" size="small" startIcon={<AddRounded />} onClick={() => openDialog({ kind: 'create' })}>
-              Create
+              {t('Create')}
             </Button>
           }
         >
-          No instances yet. An instance is a separate Claude Code, Copilot or Codex with its own command, e.g. <Mono>claude-work</Mono> or{' '}
-          <Mono>copilot-personal</Mono>, so you can use two accounts side by side. Your originals stay untouched.
+          {t('No instances yet.')} {whatIsAnInstance()}
         </Alert>
       )}
 
       {!loading && active.length > 0 && (
         <Typography variant="caption" sx={{ display: 'block', color: 'text.disabled', mt: 1.5 }}>
-          Showing {rows.length} of {active.length} instance{active.length === 1 ? '' : 's'}, including your originals. Running status is
-          detected from processes: those not started with an instance's command count as the original.
+          {t('Showing {shown} of {total} instances, including your originals.', { shown: rows.length, total: active.length })}{' '}
+          {t("Running status is detected from processes: those not started with an instance's command count as the original.")}
         </Typography>
       )}
     </Box>

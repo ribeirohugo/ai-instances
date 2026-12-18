@@ -5,6 +5,7 @@ import { Alert, Box, Button, LinearProgress, Paper, Stack, Typography } from '@m
 import { useCallback, useEffect, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import type { ConfigFileInfo } from '../../../shared/tools'
 import { api } from '../api'
+import { t } from '../i18n'
 import { useStore } from '../store'
 import { MONO } from '../theme'
 import { cleanError } from '../format'
@@ -55,7 +56,7 @@ export function ConfigEditor({ name, info, running }: { name: string; info: Conf
     try {
       await api.writeConfigFile(name, file, text)
       setLoaded((l) => (l ? { ...l, exists: true, text } : l))
-      notify(`Saved ${file}${running ? '. Restart the instance if a change does not apply.' : ''}`, 'success')
+      notify(running ? t('Saved {file}. Restart the instance if a change does not apply.', { file }) : t('Saved {file}', { file }), 'success')
     } catch (err) {
       notify(cleanError(err), 'error')
     } finally {
@@ -79,11 +80,11 @@ export function ConfigEditor({ name, info, running }: { name: string; info: Conf
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-            {info.hint}
+            {t(info.hint)}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.disabled', fontFamily: MONO }} noWrap component="div">
-            {loaded.path}
-            {!loaded.exists && ' (does not exist yet, saving creates it)'}
+            <bdi dir="ltr">{loaded.path}</bdi>
+            {!loaded.exists && ` (${t('does not exist yet, saving creates it')})`}
           </Typography>
         </Box>
         <Button
@@ -91,13 +92,14 @@ export function ConfigEditor({ name, info, running }: { name: string; info: Conf
           startIcon={<OpenInNewRounded />}
           onClick={() => void api.openConfigFile(name, file).then(load, (e) => notify(cleanError(e), 'error'))}
         >
-          Open in editor
+          {t('Open in editor')}
         </Button>
       </Stack>
 
       <Paper sx={{ border: 1, borderColor: problem ? 'error.main' : 'divider', overflow: 'hidden' }}>
         <Box
           component="textarea"
+          dir="ltr"
           value={text}
           spellCheck={false}
           placeholder={info.placeholder}
@@ -140,30 +142,30 @@ export function ConfigEditor({ name, info, running }: { name: string; info: Conf
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'error.main', minWidth: 0 }}>
             <ErrorOutlineRounded fontSize="small" />
             <Typography variant="body2" noWrap>
-              Invalid JSON: {problem}
+              {t('Invalid JSON')}: {problem}
             </Typography>
           </Stack>
         ) : dirty ? (
           <Typography variant="body2" sx={{ color: 'warning.main' }}>
-            Unsaved changes
+            {t('Unsaved changes')}
           </Typography>
         ) : (
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', color: 'text.secondary' }}>
             <CheckCircleOutlineRounded fontSize="small" />
-            <Typography variant="body2">{loaded.exists ? 'Saved' : 'Empty'}</Typography>
+            <Typography variant="body2">{loaded.exists ? t('Saved') : t('Empty')}</Typography>
           </Stack>
         )}
         <Box sx={{ flex: 1 }} />
         {isJson && (
           <Button onClick={format} disabled={!!problem || !text.trim()}>
-            Format
+            {t('Format')}
           </Button>
         )}
         <Button onClick={() => setText(loaded.text)} disabled={!dirty}>
-          Revert
+          {t('Revert')}
         </Button>
         <Button variant="contained" onClick={() => void save()} disabled={!dirty || !!problem || saving}>
-          {saving ? 'Saving…' : 'Save'}
+          {saving ? t('Saving…') : t('Save')}
         </Button>
       </Stack>
     </Stack>

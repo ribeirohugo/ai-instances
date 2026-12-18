@@ -7,6 +7,7 @@ import { alpha } from '@mui/material/styles'
 import type { ReactNode } from 'react'
 import { toolFor } from '../../../shared/names'
 import { api, REPO_URL } from '../api'
+import { t } from '../i18n'
 import { useStore, type View } from '../store'
 
 function NavItem({ icon, label, count, selected, onClick }: { icon: ReactNode; label: string; count?: number; selected: boolean; onClick: () => void }): ReactNode {
@@ -57,20 +58,20 @@ export function Sidebar(): ReactNode {
       <List disablePadding>
         <NavItem
           icon={<LayersOutlined fontSize="small" />}
-          label="Instances"
+          label={t('Instances')}
           count={loaded ? active.length : undefined}
           selected={is('instances')}
           onClick={() => navigate({ page: 'instances' })}
         />
         <NavItem
           icon={<ChatBubbleOutlineRounded fontSize="small" />}
-          label="Sessions"
+          label={t('Sessions')}
           selected={is('sessions')}
           onClick={() => navigate({ page: 'sessions' })}
         />
         <NavItem
           icon={<DeleteSweepOutlined fontSize="small" />}
-          label="Removed"
+          label={t('Removed')}
           count={loaded ? removed.length : undefined}
           selected={is('removed')}
           onClick={() => navigate({ page: 'removed' })}
@@ -81,7 +82,7 @@ export function Sidebar(): ReactNode {
 
       <Box sx={{ m: 1.5, p: 1.5, borderRadius: 2, border: 1, borderColor: 'divider', bgcolor: 'background.paper' }}>
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-          Your originals
+          {t('Your originals')}
         </Typography>
         {active
           .filter((i) => i.main)
@@ -92,11 +93,13 @@ export function Sidebar(): ReactNode {
               onClick={() => navigate({ page: 'instance', name: i.name })}
               sx={{ fontWeight: 600, cursor: 'pointer', '&:hover': { color: 'primary.main' } }}
             >
-              {i.name} → ~/{toolFor(i.name).mainDir}
+              <bdi dir="ltr">
+                {i.name} → ~/{toolFor(i.name).mainDir}
+              </bdi>
             </Typography>
           ))}
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5, lineHeight: 1.4 }}>
-          Never renamed or removed. Each instance has its own login, settings and history.
+          {t('Never renamed or removed. Each instance has its own login, settings and history.')}
         </Typography>
         <Stack
           direction="row"
@@ -106,7 +109,7 @@ export function Sidebar(): ReactNode {
         >
           <MenuBookOutlined sx={{ fontSize: 15 }} />
           <Typography variant="caption" sx={{ fontWeight: 600 }}>
-            How it works
+            {t('How it works')}
           </Typography>
         </Stack>
         {system && (

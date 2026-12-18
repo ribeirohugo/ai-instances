@@ -3,11 +3,12 @@ import { Alert, Button, Chip, Stack, TextField } from '@mui/material'
 import { useState, type ReactNode } from 'react'
 import { TOOLS } from '../../../../shared/tools'
 import { api, isWindows } from '../../api'
+import { msg, rich, t, tm } from '../../i18n'
 import { useStore } from '../../store'
 import { Mono } from '../common'
 import { Card, Row } from './parts'
 
-const SOURCE_LABEL = { installed: 'Installed', bundled: 'Bundled with the app', custom: 'Custom path', none: 'Not found' }
+const SOURCE_LABEL = { installed: msg('Installed'), bundled: msg('Bundled with the app'), custom: msg('Custom path'), none: msg('Not found') }
 
 /** Offers to install or update the ai-instances command with the app's copy. Nothing when it is up to date. */
 export function CliInstallAlert(): ReactNode {
@@ -32,21 +33,17 @@ export function CliInstallAlert(): ReactNode {
             }
           }}
         >
-          {installing ? 'Installing…' : update ? 'Update' : 'Install'}
+          {installing ? t('Installing…') : update ? t('Update') : t('Install')}
         </Button>
       }
     >
-      {update ? (
-        <>
-          Your installed <Mono>ai-instances</Mono>
-          {system.cli.installed?.version ? ` (${system.cli.installed.version})` : ''} is older than the copy bundled with the app, so the app uses the
-          bundled one. Update it to use the same version in your terminal.
-        </>
-      ) : (
-        <>
-          Using the copy bundled with the app. Install the <Mono>ai-instances</Mono> command to also use it in your terminal.
-        </>
-      )}
+      {update
+        ? rich('Your installed {command} is older than the copy bundled with the app, so the app uses the bundled one. Update it to use the same version in your terminal.', {
+            command: <Mono>{['ai-instances', system.cli.installed?.version].filter(Boolean).join(' ')}</Mono>
+          })
+        : rich('Using the copy bundled with the app. Install the {command} command to also use it in your terminal.', {
+            command: <Mono>ai-instances</Mono>
+          })}
     </Alert>
   )
 }
@@ -62,16 +59,16 @@ function CustomPath(): ReactNode {
         value={cliPath}
         onChange={(e) => setCliPath(e.target.value)}
         placeholder={isWindows ? '%USERPROFILE%\\.local\\bin\\ai-instances.exe' : '~/.local/bin/ai-instances'}
-        slotProps={{ htmlInput: { style: { fontFamily: 'inherit' }, 'aria-label': 'Custom path' } }}
+        slotProps={{ htmlInput: { style: { fontFamily: 'inherit' }, 'aria-label': t('Custom path') } }}
       />
       <Button
         onClick={async () => {
-          const f = await api.pickFile()
+          const f = await api.pickFile({ program: t('ai-instances program'), all: t('All files') })
           if (f) setCliPath(f)
         }}
         sx={{ flexShrink: 0 }}
       >
-        Browse
+        {t('Browse')}
       </Button>
       <Button
         variant="contained"
@@ -79,7 +76,7 @@ function CustomPath(): ReactNode {
         onClick={() => void updateSettings({ cliPath: cliPath.trim() })}
         sx={{ flexShrink: 0 }}
       >
-        Apply
+        {t('Apply')}
       </Button>
     </Stack>
   )
@@ -103,51 +100,56 @@ export function CommandLineTab(): ReactNode {
     <>
       <Card
         title="ai-instances"
-        description={
-          <>
-            Every change this app makes goes through <Mono>ai-instances</Mono>, so the app and your terminal always agree.
-          </>
-        }
+        description={rich('Every change this app makes goes through {command}, so the app and your terminal always agree.', {
+          command: <Mono>ai-instances</Mono>
+        })}
       >
         <Stack spacing={1.5} sx={{ mb: 1.5, '&:empty': { display: 'none' } }}>
-          {system && !system.cli.found && <Alert severity="error">{system.cli.error}</Alert>}
+          {system && !system.cli.found && <Alert severity="error">{system.cli.error && tm(system.cli.error)}</Alert>}
           <CliInstallAlert />
           {system && !system.cli.binDirOnPath && (
             <Alert severity="warning">
-              <Mono>{system.binDir}</Mono> is not on your PATH, so terminals will not find <Mono>ai-instances</Mono> or the instance commands.
+              {rich('{folder} is not on your PATH, so terminals will not find {command} or the instance commands.', {
+                folder: <Mono>{system.binDir}</Mono>,
+                command: <Mono>ai-instances</Mono>
+              })}
             </Alert>
           )}
         </Stack>
         <Row
-          label="In use"
+          label={t('In use')}
           value={
             system ? (
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Chip size="small" label={SOURCE_LABEL[system.cli.source]} color={system.cli.found ? 'success' : 'error'} variant="outlined" />
-                {system.cli.version && <span>version {system.cli.version}</span>}
+                <Chip size="small" label={t(SOURCE_LABEL[system.cli.source])} color={system.cli.found ? 'success' : 'error'} variant="outlined" />
+                {system.cli.version && <span>{t('version {version}', { version: system.cli.version })}</span>}
               </Stack>
             ) : (
               '…'
             )
           }
         />
-        <Row label="Program" value={<Mono sx={{ fontSize: 12.5 }}>{system?.cli.path ?? '—'}</Mono>} />
-        <Row label="Launchers folder" value={<Mono sx={{ fontSize: 12.5 }}>{system?.binDir ?? '—'}</Mono>} />
+        <Row label={t('Program')} value={<Mono sx={{ fontSize: 12.5 }}>{system?.cli.path ?? '—'}</Mono>} />
+        <Row label={t('Launchers folder')} value={<Mono sx={{ fontSize: 12.5 }}>{system?.binDir ?? '—'}</Mono>} />
       </Card>
 
-      <Card title="Custom path" description="Use another copy of ai-instances. Leave it empty to detect it automatically.">
+      <Card title={t('Custom path')} description={t('Use another copy of ai-instances. Leave it empty to detect it automatically.')}>
         {/* A new key resets the field when the saved path changes. */}
         <CustomPath key={settings.cliPath} />
       </Card>
 
-      <Card title="AIs" description="The versions found on your PATH. All instances of an AI share its program, and its updates.">
-        {TOOLS.map((t) => (
-          <Row key={t.id} label={t.label} value={system ? (system.tools[t.id] ? `version ${system.tools[t.id]}` : 'Not installed') : '…'} />
+      <Card title={t('AIs')} description={t('The versions found on your PATH. All instances of an AI share its program, and its updates.')}>
+        {TOOLS.map((ai) => (
+          <Row
+            key={ai.id}
+            label={ai.label}
+            value={system ? (system.tools[ai.id] ? t('version {version}', { version: system.tools[ai.id] ?? '' }) : t('Not installed')) : '…'}
+          />
         ))}
       </Card>
 
       <Button startIcon={<RefreshRounded />} onClick={() => void recheck()} disabled={checking} sx={{ alignSelf: 'flex-start' }}>
-        {checking ? 'Checking…' : 'Check again'}
+        {checking ? t('Checking…') : t('Check again')}
       </Button>
     </>
   )

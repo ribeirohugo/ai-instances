@@ -3,6 +3,7 @@ import { Button, MenuItem, Select, Stack, TextField, Typography } from '@mui/mat
 import type { ReactNode } from 'react'
 import type { TerminalSetting } from '../../../../shared/types'
 import { api, isWindows } from '../../api'
+import { t } from '../../i18n'
 import { useStore } from '../../store'
 import { Card, SettingSwitch } from './parts'
 
@@ -10,12 +11,12 @@ export function TerminalTab(): ReactNode {
   const { settings, updateSettings, system } = useStore()
   return (
     <>
-      <Card title="Opening instances" description="Where “Open in terminal” starts an instance.">
+      <Card title={t('Opening instances')} description={t('Where “Open in terminal” starts an instance.')}>
         <Stack spacing={2}>
           {isWindows && (
             <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
               <Typography variant="body2" sx={{ width: 110, flexShrink: 0 }}>
-                Terminal
+                {t('Terminal')}
               </Typography>
               <Select
                 size="small"
@@ -23,23 +24,23 @@ export function TerminalTab(): ReactNode {
                 onChange={(e) => void updateSettings({ terminal: e.target.value as TerminalSetting })}
                 sx={{ minWidth: 300 }}
               >
-                <MenuItem value="auto">Automatic {system?.hasWindowsTerminal ? '(Windows Terminal)' : '(Command Prompt window)'}</MenuItem>
+                <MenuItem value="auto">{t('Automatic')} ({system?.hasWindowsTerminal ? 'Windows Terminal' : t('Command Prompt window')})</MenuItem>
                 <MenuItem value="wt" disabled={system ? !system.hasWindowsTerminal : false}>
-                  Windows Terminal
+                  {t('Windows Terminal')}
                 </MenuItem>
-                <MenuItem value="console">Command Prompt window</MenuItem>
+                <MenuItem value="console">{t('Command Prompt window')}</MenuItem>
               </Select>
             </Stack>
           )}
           <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
             <Typography variant="body2" sx={{ width: 110, flexShrink: 0 }}>
-              Start in folder
+              {t('Start in folder')}
             </Typography>
             <TextField
               size="small"
               fullWidth
               value={settings.defaultCwd}
-              placeholder={system ? `${system.home} (home folder)` : 'Home folder'}
+              placeholder={system ? `${system.home} (${t('home folder')})` : t('Home folder')}
               slotProps={{ input: { readOnly: true } }}
             />
             <Button
@@ -50,19 +51,19 @@ export function TerminalTab(): ReactNode {
               }}
               sx={{ flexShrink: 0 }}
             >
-              Browse
+              {t('Browse')}
             </Button>
             {settings.defaultCwd && (
               <Button onClick={() => void updateSettings({ defaultCwd: '' })} sx={{ flexShrink: 0 }}>
-                Reset
+                {t('Reset')}
               </Button>
             )}
           </Stack>
         </Stack>
       </Card>
 
-      <Card title="Terminal panel">
-        <SettingSwitch name="showBackground" label="Show the app's own background commands" hint="The ones that list and inspect your instances." />
+      <Card title={t('Terminal panel')}>
+        <SettingSwitch name="showBackground" label={t("Show the app's own background commands")} hint={t('The ones that list and inspect your instances.')} />
       </Card>
     </>
   )

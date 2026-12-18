@@ -9,6 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), 'ai-instances-settings-'))
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
 const CUSTOM: AppSettings = {
+  language: 'pt-PT',
   theme: 'dark',
   terminal: 'console',
   defaultCwd: '/projects',

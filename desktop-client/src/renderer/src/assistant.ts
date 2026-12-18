@@ -2,11 +2,13 @@
 // No UI and no API calls here, to test it.
 
 import { actionCommand, getAction } from '../../shared/actions'
-import type { AssistantSetting, Proposal } from '../../shared/assistant'
+import type { AssistantSetting, INSTANCE_TABS, Proposal, SettingsTab } from '../../shared/assistant'
+import { LANGUAGES } from '../../shared/languages'
 import { isOriginal } from '../../shared/names'
 import { getTool, TOOLS } from '../../shared/tools'
 import type { AppSettings, Instance, LoginStatus, RunningMap, SystemInfo, UpdateState } from '../../shared/types'
 import { commandLine, tildePath } from './format'
+import { language, msg, t } from './i18n'
 import { hasReset, isOutdated, type KnownUsage } from './usage'
 
 export interface AppSnapshot {
@@ -35,6 +37,7 @@ export function describeApp(s: AppSnapshot, now = new Date()): Record<string, un
     page: s.page,
     app: system && {
       version: system.appVersion,
+      language: language(),
       platform: system.platform,
       newVersion: s.update.version,
       windowsTerminalInstalled: system.hasWindowsTerminal
@@ -92,31 +95,51 @@ export function assistantInstances(active: Instance[], login: Record<string, Log
 // ---- proposals -------------------------------------------------------------------
 
 const SETTING_LABELS: Record<AssistantSetting, string> = {
-  theme: 'Theme',
-  terminal: 'Terminal',
-  defaultCwd: 'Start folder',
-  showBackground: 'Show background commands',
-  checkUsage: 'Check plan usage',
-  checkUpdates: 'Check for updates automatically',
-  downloadUpdates: 'Download updates automatically',
-  sessionMessage: 'Session message',
-  autoStartSession: 'Start sessions automatically (uses a little of the plan)'
+  language: msg('Language'),
+  theme: msg('Theme'),
+  terminal: msg('Terminal'),
+  defaultCwd: msg('Start folder'),
+  showBackground: msg('Show background commands'),
+  checkUsage: msg('Check plan usage'),
+  checkUpdates: msg('Check for updates automatically'),
+  downloadUpdates: msg('Download updates automatically'),
+  sessionMessage: msg('Session message'),
+  autoStartSession: msg('Start sessions automatically (uses a little of the plan)')
 }
 
 const VALUE_LABELS: Partial<Record<AssistantSetting, Record<string, string>>> = {
-  theme: { system: 'System', light: 'Light', dark: 'Dark' },
-  terminal: { auto: 'Automatic', wt: 'Windows Terminal', console: 'Command Prompt' },
-  defaultCwd: { '': 'Home folder' }
+  language: { system: msg('System'), ...LANGUAGES },
+  theme: { system: msg('System'), light: msg('Light'), dark: msg('Dark') },
+  terminal: { auto: msg('Automatic'), wt: 'Windows Terminal', console: msg('Command Prompt') },
+  defaultCwd: { '': msg('Home folder') }
 }
 
 function settingValue(key: AssistantSetting, value: unknown): string {
-  if (typeof value === 'boolean') return value ? 'On' : 'Off'
-  return VALUE_LABELS[key]?.[String(value)] ?? String(value)
+  if (typeof value === 'boolean') return value ? t('On') : t('Off')
+  const label = VALUE_LABELS[key]?.[String(value)]
+  return label === undefined ? String(value) : t(label)
 }
 
-/** `command-line` as the tab is called: Command line. File names stay as they are. */
-function tabLabel(tab: string): string {
-  return tab.includes('.') ? tab : tab.charAt(0).toUpperCase() + tab.slice(1).replace(/-/g, ' ')
+/** Tabs of the settings and of an instance's page, as they are called. */
+const TAB_LABELS: Record<SettingsTab | (typeof INSTANCE_TABS)[number], string> = {
+  appearance: msg('Appearance'),
+  terminal: msg('Terminal'),
+  'command-line': msg('Command line'),
+  'claude-session': msg('Claude session'),
+  updates: msg('Updates'),
+  privacy: msg('Privacy'),
+  backup: msg('Export and import'),
+  about: msg('About'),
+  overview: msg('Overview'),
+  actions: msg('Actions'),
+  sessions: msg('Sessions'),
+  shell: msg('Shell'),
+  inspect: msg('Inspect')
+}
+
+/** The name of a tab. File names stay as they are. */
+export function tabLabel(tab: string): string {
+  return tab in TAB_LABELS ? t(TAB_LABELS[tab as keyof typeof TAB_LABELS]) : tab
 }
 
 export interface ProposalView {
@@ -133,47 +156,47 @@ export function describeProposal(p: Proposal, settings: AppSettings): ProposalVi
   switch (p.kind) {
     case 'settings':
       return {
-        title: 'Change settings',
+        title: t('Change settings'),
         details: (Object.keys(p.set) as AssistantSetting[]).map(
-          (k) => `${SETTING_LABELS[k]}: ${settingValue(k, settings[k])} → ${settingValue(k, p.set[k])}`
+          (k) => `${t(SETTING_LABELS[k])}: ${settingValue(k, settings[k])} → ${settingValue(k, p.set[k])}`
         ),
-        button: 'Apply'
+        button: t('Apply')
       }
     case 'open': {
-      const pages = { instances: 'Instances', removed: 'Removed', sessions: 'Sessions', settings: 'Settings' }
+      const pages = { instances: t('Instances'), removed: t('Removed'), sessions: t('Sessions'), settings: t('Settings') }
       const page = p.page === 'instance' ? p.name : pages[p.page]
       const tab = 'tab' in p && p.tab ? ` → ${tabLabel(p.tab)}` : ''
-      return { title: `Go to ${page}${tab}`, details: [], button: 'Open' }
+      return { title: t('Go to {page}', { page: page + tab }), details: [], button: t('Open') }
     }
     case 'create': {
       const copy = !p.from ? [] : isOriginal(p.from) ? ['--copy-config'] : ['--from', p.from]
       return {
-        title: `Create ${p.name}`,
-        details: [p.from ? `With a copy of the setup of ${p.from}, without its login` : 'With an empty config'],
+        title: t('Create {name}', { name: p.name }),
+        details: [p.from ? t('With a copy of the setup of {name}, without its login', { name: p.from }) : t('With an empty config')],
         command: commandLine(['create', p.name, ...copy]),
-        button: 'Create'
+        button: t('Create')
       }
     }
     case 'rename':
-      return { title: `Rename ${p.name} to ${p.to}`, details: [], command: commandLine(['rename', p.name, p.to]), button: 'Rename' }
+      return { title: t('Rename {name} to {to}', { name: p.name, to: p.to }), details: [], command: commandLine(['rename', p.name, p.to]), button: t('Rename') }
     case 'share':
       return {
-        title: p.on ? `Load your CLAUDE.md in ${p.name}` : `Stop loading your CLAUDE.md in ${p.name}`,
+        title: p.on ? t('Load your CLAUDE.md in {name}', { name: p.name }) : t('Stop loading your CLAUDE.md in {name}', { name: p.name }),
         details: [],
         command: commandLine([p.on ? 'share' : 'unshare', p.name]),
-        button: 'Apply'
+        button: t('Apply')
       }
     case 'start':
-      return { title: `Open ${p.name} in a terminal`, details: [], command: p.name, button: 'Open' }
+      return { title: t('Open {name} in a terminal', { name: p.name }), details: [], command: p.name, button: t('Open') }
     case 'remove':
-      return { title: `Remove ${p.names.join(', ')}`, details: ['Asks you first, and what to delete'], button: 'Review…' }
+      return { title: t('Remove {name}', { name: p.names.join(', ') }), details: [t('Asks you first, and what to delete')], button: t('Review…') }
     case 'action': {
       const action = getAction(p.name, p.action)
       return {
-        title: `${action?.label ?? p.action}: ${p.name}`,
-        details: action ? [action.description] : [],
+        title: `${action ? t(action.label) : p.action}: ${p.name}`,
+        details: action ? [t(action.description)] : [],
         command: action && actionCommand(p.name, action),
-        button: action?.confirm ? 'Review…' : 'Run'
+        button: action?.confirm ? t('Review…') : t('Run')
       }
     }
   }

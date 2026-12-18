@@ -5,6 +5,7 @@ import { alpha } from '@mui/material/styles'
 import { useState, type ReactNode } from 'react'
 import type { UpdateState } from '../../../shared/types'
 import { api, REPO_URL } from '../api'
+import { t, tm } from '../i18n'
 import { useStore } from '../store'
 
 /** What is going on with the new version, and what happens next. */
@@ -13,20 +14,20 @@ function describeUpdate(u: UpdateState): { title: string; hint: string } {
   switch (u.phase) {
     case 'available':
       return {
-        title: `${name} is available`,
+        title: t('{name} is available', { name }),
         hint: u.canInstall
-          ? 'It comes with the matching ai-instances command.'
-          : 'Download it from its release page to replace this copy.'
+          ? t('It comes with the matching ai-instances command.')
+          : t('Download it from its release page to replace this copy.')
       }
     case 'downloading':
-      return { title: `Downloading ${name}… ${u.percent}%`, hint: '' }
+      return { title: `${t('Downloading {name}…', { name })} ${u.percent}%`, hint: '' }
     case 'ready':
       return {
-        title: `${name} is ready to install`,
-        hint: 'The app closes for a moment and opens again. Instances open in a terminal keep running.'
+        title: t('{name} is ready to install', { name }),
+        hint: t('The app closes for a moment and opens again. Instances open in a terminal keep running.')
       }
     case 'installing':
-      return { title: `Installing ${name}…`, hint: '' }
+      return { title: t('Installing {name}…', { name }), hint: '' }
     default:
       return { title: '', hint: '' }
   }
@@ -38,14 +39,14 @@ function UpdateButton(): ReactNode {
   if (update.phase === 'ready') {
     return (
       <Button variant="contained" size="small" onClick={() => void api.installUpdate()}>
-        Restart and install
+        {t('Restart and install')}
       </Button>
     )
   }
   if (update.phase !== 'available') return null
   return update.canInstall ? (
     <Button variant="contained" size="small" onClick={() => void api.downloadUpdate()}>
-      {update.error ? 'Try again' : 'Download'}
+      {update.error ? t('Try again') : t('Download')}
     </Button>
   ) : (
     <Button
@@ -54,7 +55,7 @@ function UpdateButton(): ReactNode {
       endIcon={<OpenInNewRounded />}
       onClick={() => void api.openExternal(update.url ?? `${REPO_URL}/releases`)}
     >
-      Release page
+      {t('Release page')}
     </Button>
   )
 }
@@ -73,12 +74,12 @@ export function UpdateAlert({ onLater }: { onLater?: () => void }): ReactNode {
         <Stack direction="row" spacing={1}>
           {update.canInstall && update.url && (
             <Button color="inherit" size="small" onClick={() => void api.openExternal(update.url!)}>
-              Release notes
+              {t('Release notes')}
             </Button>
           )}
           {onLater && (
             <Button color="inherit" size="small" onClick={onLater}>
-              Later
+              {t('Later')}
             </Button>
           )}
           <UpdateButton />
@@ -88,9 +89,9 @@ export function UpdateAlert({ onLater }: { onLater?: () => void }): ReactNode {
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
         {title}
       </Typography>
-      {(update.error || hint) && <Typography variant="body2">{update.error ?? hint}</Typography>}
+      {(update.error || hint) && <Typography variant="body2">{update.error ? tm(update.error) : hint}</Typography>}
       {update.phase === 'downloading' && (
-        <LinearProgress variant="determinate" value={update.percent} aria-label="Download progress" sx={{ mt: 0.75, borderRadius: 2 }} />
+        <LinearProgress variant="determinate" value={update.percent} aria-label={t('Download progress')} sx={{ mt: 0.75, borderRadius: 2 }} />
       )}
     </Alert>
   )
@@ -118,10 +119,10 @@ export function UpdateStatus(): ReactNode {
   const { update, navigate } = useStore()
   if (update.phase === 'idle') return null
   const text = {
-    available: `Update available: ${update.version}`,
-    downloading: `Downloading update… ${update.percent}%`,
-    ready: 'Restart to update',
-    installing: 'Installing update…'
+    available: t('Update available: {version}', { version: update.version ?? '' }),
+    downloading: `${t('Downloading update…')} ${update.percent}%`,
+    ready: t('Restart to update'),
+    installing: t('Installing update…')
   }[update.phase]
   return (
     <ButtonBase

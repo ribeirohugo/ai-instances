@@ -227,7 +227,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 
 | Tab | What's in it |
 |---|---|
-| **Appearance** | Theme: system, light or dark |
+| **Appearance** | Language, and theme: system, light or dark |
 | **Terminal** | Which terminal opens instances and in which folder, and what the terminal panel shows |
 | **Command line** | The `ai-instances` in use, installing or updating it, a custom path, and the versions of your AIs |
 | **Claude session** | The message that [starts the 5-hour session](#starting-the-5-hour-session), and sending it automatically |
@@ -235,6 +235,8 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 | **Privacy** | The network requests the app makes |
 | **Export and import** | Saving the settings to a file, and loading them from one |
 | **About** | Versions and links |
+
+**Language:** the app is in English, Arabic, Chinese (Simplified), Danish, Dutch, Finnish, French, German, Icelandic, Italian, Japanese, Norwegian, Polish, Portuguese (Brazil and Portugal), Romanian, Spanish and Swedish. **System** follows your computer, or uses English when the app doesn't have its language. What `ai-instances` and the AIs print stays in English.
 
 **Export** writes the app's settings to a JSON file. **Import** replaces the current settings with those of such a file; settings the file doesn't have stay as they are. Two things may be left out, and the app tells you: the custom path of `ai-instances`, because that is a program the app runs, and the start folder when it doesn't exist on this computer. Instances, logins and history are never part of the file.
 

@@ -3,11 +3,12 @@ import { Box, ButtonBase, Stack, Tooltip, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import type { ReactNode } from 'react'
 import { TOOLS } from '../../../shared/tools'
+import { msg, t, tm, tn } from '../i18n'
 import { useStore } from '../store'
 import { StatusDot } from './common'
 import { UpdateStatus } from './Update'
 
-const SOURCE_LABEL = { installed: 'installed', bundled: 'bundled with the app', custom: 'custom path', none: '' }
+const SOURCE_LABEL = { installed: msg('installed'), bundled: msg('bundled with the app'), custom: msg('custom path'), none: '' }
 
 export function StatusBar(): ReactNode {
   const { system, running, consoleOpen, setConsoleOpen, navigate, refreshing, refreshingAll } = useStore()
@@ -37,34 +38,34 @@ export function StatusBar(): ReactNode {
           />
           <Typography variant="caption" sx={{ fontWeight: 600 }}>
             {!system
-              ? 'Starting…'
+              ? t('Starting…')
               : cliOk
                 ? `ai-instances ${system.cli.version}`
-                : system.cli.error ?? 'ai-instances not found'}
+                : system.cli.error ? tm(system.cli.error) : t('ai-instances not found')}
           </Typography>
           {cliOk && system && (
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-              ({SOURCE_LABEL[system.cli.source]})
+              ({t(SOURCE_LABEL[system.cli.source])})
             </Typography>
           )}
         </ButtonBase>
       </Tooltip>
 
       {system &&
-        TOOLS.filter((t) => system.tools[t.id]).map((t) => (
-          <Typography key={t.id} variant="caption" sx={{ color: 'text.secondary' }}>
-            {t.label} {system.tools[t.id]}
+        TOOLS.filter((ai) => system.tools[ai.id]).map((ai) => (
+          <Typography key={ai.id} variant="caption" sx={{ color: 'text.secondary' }}>
+            {ai.label} {system.tools[ai.id]}
           </Typography>
         ))}
-      {system && !TOOLS.some((t) => system.tools[t.id]) && (
+      {system && !TOOLS.some((ai) => system.tools[ai.id]) && (
         <Typography variant="caption" sx={{ color: 'warning.main' }}>
-          No supported AI found on PATH
+          {t('No supported AI found on PATH')}
         </Typography>
       )}
 
       {(refreshing || refreshingAll) && (
         <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-          Refreshing…
+          {t('Refreshing…')}
         </Typography>
       )}
 
@@ -75,7 +76,7 @@ export function StatusBar(): ReactNode {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <StatusDot running={runningCount > 0} size={7} />
         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-          {runningCount === 0 ? 'No instances running' : `${runningCount} instance${runningCount === 1 ? '' : 's'} running`}
+          {runningCount === 0 ? t('No instances running') : tn(runningCount, '{n} instance running', '{n} instances running')}
         </Typography>
       </Stack>
 
@@ -93,7 +94,7 @@ export function StatusBar(): ReactNode {
       >
         <TerminalRounded sx={{ fontSize: 15 }} />
         <Typography variant="caption" sx={{ fontWeight: 600 }}>
-          Terminal
+          {t('Terminal')}
         </Typography>
       </ButtonBase>
     </Stack>

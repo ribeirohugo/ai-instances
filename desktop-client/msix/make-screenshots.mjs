@@ -154,7 +154,7 @@ async function demoData() {
 async function shoot([file, view, theme]) {
   // A profile of its own for each, so that they can run side by side.
   const profile = join(home, 'profiles', file)
-  write(join(profile, 'settings.json'), { theme, checkUsage: false, checkUpdates: false })
+  write(join(profile, 'settings.json'), { language: 'en', theme, checkUsage: false, checkUpdates: false })
   const image = join(out, `${file}.png`)
   rmSync(image, { force: true })
   const flags = [

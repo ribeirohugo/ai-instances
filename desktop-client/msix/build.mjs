@@ -69,7 +69,7 @@ async function makePackage(arch) {
         displayName: config.displayName,
         applicationId: 'AIInstances',
         backgroundColor: 'transparent',
-        languages: ['en-US'],
+        languages: ['en'],
         minVersion: '10.0.17763.0',
         maxVersionTested: '10.0.26100.0'
       },

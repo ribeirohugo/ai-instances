@@ -4,7 +4,7 @@ Rules: [Create app Store listings](https://learn.microsoft.com/windows/apps/publ
 
 Store ID and identity: not reserved yet. Reserve "AI Instances" in Partner Center, put its identity in `msix/.env`, and note the Store ID here. The name has no name of another company in it, on purpose.
 
-The package declares `en-US` as its only language, like the app's interface, so the listing is in English only.
+The package declares `en` as its only language for now, so the listing is in English only. The app's own interface has 18 languages, chosen in Settings → Appearance: English, Arabic, Chinese (Simplified), Danish, Dutch, Finnish, French, German, Icelandic, Italian, Japanese, Norwegian, Polish, Portuguese (Brazil and Portugal), Romanian, Spanish and Swedish.
 
 ## Images
 
@@ -109,7 +109,7 @@ Leave it empty for the first version.
 8. Copy a setup to a new instance without copying its login
 9. Built-in editors for settings and instruction files
 10. Optional assistant (generative AI) that asks before it changes anything
-11. Light and dark theme
+11. Interface in 18 languages, and a light and a dark theme
 12. No telemetry; open source under the MIT license
 
 ### Search terms (up to 7 terms, 30 characters each)

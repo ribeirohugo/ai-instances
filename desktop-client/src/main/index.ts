@@ -8,8 +8,10 @@ import type {
   CreateOptions,
   EnvShell,
   LoginStatus,
+  PickFileLabels,
   PlanUsage,
   SessionQuery,
+  SettingsFileLabels,
   SettingsImport,
   StartOptions,
   StartSessionResult,
@@ -165,7 +167,7 @@ function applySettings(patch: Partial<AppSettings>): AppSettings {
   return next
 }
 
-const SETTINGS_FILTERS = [{ name: 'Settings', extensions: ['json'] }]
+const settingsFilters = (labels: SettingsFileLabels): Electron.FileFilter[] => [{ name: String(labels.filter), extensions: ['json'] }]
 /** No settings file comes close to this. */
 const MAX_SETTINGS_BYTES = 1024 * 1024
 
@@ -368,9 +370,9 @@ function registerIpc(): void {
     return r.canceled ? null : (r.filePaths[0] ?? null)
   })
 
-  ipcMain.handle('dialog:pickFile', async () => {
+  ipcMain.handle('dialog:pickFile', async (_e, labels: PickFileLabels) => {
     const filters = isWindows
-      ? [{ name: 'ai-instances program', extensions: ['exe', 'cmd'] }, { name: 'All files', extensions: ['*'] }]
+      ? [{ name: String(labels.program), extensions: ['exe', 'cmd'] }, { name: String(labels.all), extensions: ['*'] }]
       : []
     const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], defaultPath: binDir, filters })
     return r.canceled ? null : (r.filePaths[0] ?? null)
@@ -382,23 +384,23 @@ function registerIpc(): void {
 
   ipcMain.handle('settings:set', (_e, patch: Partial<AppSettings>) => applySettings(patch))
 
-  ipcMain.handle('settings:export', async () => {
+  ipcMain.handle('settings:export', async (_e, labels: SettingsFileLabels) => {
     const r = await dialog.showSaveDialog(win!, {
-      title: 'Export settings',
+      title: String(labels.title),
       defaultPath: join(app.getPath('documents'), 'ai-instances-settings.json'),
-      filters: SETTINGS_FILTERS
+      filters: settingsFilters(labels)
     })
     if (r.canceled || !r.filePath) return null
     writeFileSync(r.filePath, exportSettings(settings.get(), app.getVersion()), 'utf8')
     return r.filePath
   })
 
-  ipcMain.handle('settings:import', async (): Promise<SettingsImport | null> => {
+  ipcMain.handle('settings:import', async (_e, labels: SettingsFileLabels): Promise<SettingsImport | null> => {
     const r = await dialog.showOpenDialog(win!, {
-      title: 'Import settings',
+      title: String(labels.title),
       defaultPath: app.getPath('documents'),
       properties: ['openFile'],
-      filters: SETTINGS_FILTERS
+      filters: settingsFilters(labels)
     })
     const path = r.canceled ? undefined : r.filePaths[0]
     if (!path) return null

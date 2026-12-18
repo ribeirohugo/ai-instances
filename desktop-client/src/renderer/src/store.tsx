@@ -17,9 +17,11 @@ import type {
 import { DEFAULT_SETTINGS, NO_UPDATE } from '../../shared/types'
 import { SETTINGS_TABS, type SettingsTab } from '../../shared/assistant'
 import { actionCommand, getAction, type ActionId } from '../../shared/actions'
+import { isRtl, LANGUAGE_IDS, resolveLanguage } from '../../shared/languages'
 import { toolFor } from '../../shared/names'
 import { api } from './api'
 import { cleanError, untilTime } from './format'
+import { setLanguage, t, tm } from './i18n'
 import { loadUsage, mergeUsage, needsUsage, saveUsage, usageOwner, type KnownUsage } from './usage'
 
 /** overview, actions, shell, inspect, or the name of a config file. */
@@ -151,7 +153,7 @@ function initialView(): { view: View; console: boolean; create: boolean; assista
 
 function errorText(run: CliRun): string {
   const text = (run.stderr.trim() || run.stdout.trim()).split(/\r?\n/)[0] ?? ''
-  return text.replace(/^ai-instances:\s*/, '') || `Command failed with exit code ${run.exitCode}`
+  return text.replace(/^ai-instances:\s*/, '') || t('Command failed with exit code {code}', { code: run.exitCode ?? '' })
 }
 
 const MAX_RUNS = 300
@@ -164,6 +166,14 @@ export const START_SESSION = 'start-session'
 const CHECK_POLL_MS = 60 * 1000
 /** The network needs a moment after the system says it is back. */
 const ONLINE_DELAY_MS = 2000
+
+const LANGUAGE_KEY = 'language'
+
+/** The settings until the saved ones arrive, in the language of the last start: the texts must not change at once. */
+function initialSettings(): AppSettings {
+  const saved = localStorage.getItem(LANGUAGE_KEY)
+  return { ...DEFAULT_SETTINGS, language: LANGUAGE_IDS.find((l) => l === saved) ?? 'system' }
+}
 
 export function StoreProvider({ children }: { children: ReactNode }): ReactNode {
   const [start0] = useState(initialView)
@@ -182,7 +192,15 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   // True from the start: the first load begins on mount.
   const [refreshing, setRefreshing] = useState(true)
   const [refreshingAll, setRefreshingAll] = useState(false)
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS)
+  const [settings, setSettings] = useState<AppSettings>(initialSettings)
+  // Set before the components draw their texts. They all read the store, so they draw again when it changes.
+  const lang = resolveLanguage(settings.language, navigator.languages)
+  setLanguage(lang)
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = isRtl(lang) ? 'rtl' : 'ltr'
+    localStorage.setItem(LANGUAGE_KEY, settings.language)
+  }, [lang, settings.language])
   const settingsRef = useRef<AppSettings>(DEFAULT_SETTINGS)
   const [update, setUpdate] = useState<UpdateState>(NO_UPDATE)
   const [runs, setRuns] = useState<CliRun[]>([])
@@ -311,7 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   useEffect(
     () =>
       api.onPlanSession((name, started) => {
-        if (started) notify(`Started the 5-hour session of ${name}`, 'success')
+        if (started) notify(t('Started the 5-hour session of {name}', { name }), 'success')
         void checkLogins([name], true)
       }),
     [notify, checkLogins]
@@ -340,7 +358,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         },
         (err: unknown) => {
           if (!latest()) return
-          setLoadError((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+          setLoadError(cleanError(err))
           setInstances((prev) => prev ?? [])
         }
       )
@@ -455,19 +473,19 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
 
   const exportSettings = useCallback(async () => {
     try {
-      const path = await api.exportSettings()
-      if (path) notify(`Settings exported to ${path}`, 'success')
+      const path = await api.exportSettings({ title: t('Export settings'), filter: t('Settings') })
+      if (path) notify(t('Settings exported to {path}', { path }), 'success')
     } catch (err) {
-      notify(`Could not export the settings: ${cleanError(err)}`, 'error')
+      notify(t('Could not export the settings: {reason}', { reason: cleanError(err) }), 'error')
     }
   }, [notify])
 
   const importSettings = useCallback(async () => {
     try {
-      const result = await api.importSettings()
+      const result = await api.importSettings({ title: t('Import settings'), filter: t('Settings') })
       if (!result) return
-      if (result.skipped.length === 0) notify('Settings imported', 'success')
-      else notify(`Settings imported, except ${result.skipped.join('; ')}`, 'warning')
+      if (result.skipped.length === 0) notify(t('Settings imported'), 'success')
+      else notify(t('Settings imported, except: {list}', { list: result.skipped.map(tm).join('; ') }), 'warning')
       await applySettings(result.settings)
     } catch (err) {
       notify(cleanError(err), 'error')
@@ -486,7 +504,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         notify(errorText(run), 'error')
         return false
       } catch (err) {
-        notify((err as Error).message, 'error')
+        notify(cleanError(err), 'error')
         return false
       } finally {
         void refresh()
@@ -499,10 +517,10 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     async (name: string, options?: StartOptions) => {
       try {
         await api.start(name, options)
-        notify(`Opened ${name} in a new terminal`, 'success')
+        notify(t('Opened {name} in a new terminal', { name }), 'success')
         window.setTimeout(() => void refreshRunning(), 4000)
       } catch (err) {
-        notify((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error')
+        notify(cleanError(err), 'error')
       }
     },
     [notify, refreshRunning]
@@ -527,17 +545,17 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
           return false
         }
         if (action.terminal) {
-          notify(`Opened ${actionCommand(name, action)} in a new terminal`, 'success')
+          notify(t('Opened {name} in a new terminal', { name: actionCommand(name, action) }), 'success')
           window.setTimeout(() => void refreshRunning(), 4000)
         } else if (action.done) {
-          notify(`${action.done} (${name})`, 'success')
+          notify(`${t(action.done)} (${name})`, 'success')
         }
         if (action.showsOutput) setConsoleOpen(true)
         // A terminal login is picked up when it ends or the app gets focus again.
         if (action.changesLogin && !action.terminal) await recheck(name)
         return true
       } catch (err) {
-        notify((err as Error).message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''), 'error')
+        notify(cleanError(err), 'error')
         return false
       } finally {
         setActionsBusy((b) => ({ ...b, [key]: false }))
@@ -557,13 +575,18 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
             setDialog({ kind: 'start-session', name, reason: r.reason })
             return false
           case 'failed':
-            notify(`The session was not started: ${r.reason}`, 'error')
+            notify(t('The session was not started: {reason}', { reason: tm(r.reason) }), 'error')
             return false
           case 'running':
-            notify(`${name} already has a session running${r.resetsAt ? `, which resets ${untilTime(r.resetsAt)}` : ''}. Nothing was sent.`, 'info')
+            notify(
+              r.resetsAt
+                ? t('{name} already has a session running, which resets {when}. Nothing was sent.', { name, when: untilTime(r.resetsAt) })
+                : t('{name} already has a session running. Nothing was sent.', { name }),
+              'info'
+            )
             break
           case 'started':
-            notify(`Started the 5-hour session of ${name}`, 'success')
+            notify(t('Started the 5-hour session of {name}', { name }), 'success')
         }
         await recheck(name)
         return true
@@ -623,7 +646,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     notify,
     dismissNotice: () => setNotice(null),
     clearRuns: () => setRuns([]),
-    copy: (text, what = 'Copied to clipboard') => {
+    copy: (text, what = t('Copied to clipboard')) => {
       void api.copyText(text).then(() => notify(what, 'info'))
     },
 
@@ -631,35 +654,35 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     runAction,
     startPlanSession,
     create: async (options, startAfter) => {
-      const ok = await mutate(() => api.create(options), `Created instance '${options.name}'`)
+      const ok = await mutate(() => api.create(options), t("Created instance '{name}'", { name: options.name }))
       if (ok && startAfter) await start(options.name)
       return ok
     },
-    clone: (source, name) => mutate(() => api.clone(source, name), `Cloned '${source}' to '${name}'`),
+    clone: (source, name) => mutate(() => api.clone(source, name), t("Cloned '{name}' to '{to}'", { name: source, to: name })),
     rename: async (oldName, newName) => {
-      const ok = await mutate(() => api.rename(oldName, newName), `Renamed '${oldName}' to '${newName}'`)
+      const ok = await mutate(() => api.rename(oldName, newName), t("Renamed '{name}' to '{to}'", { name: oldName, to: newName }))
       if (ok && view.page === 'instance' && view.name === oldName) setView({ ...view, name: newName })
       return ok
     },
     remove: async (names, purge) => {
-      const label = names.length === 1 ? `'${names[0]}'` : `${names.length} instances`
-      const ok = await mutate(() => api.remove(names, purge), purge ? `Deleted ${label}` : `Removed ${label}; config kept`)
+      const label = names.map((n) => `'${n}'`).join(', ')
+      const ok = await mutate(() => api.remove(names, purge), purge ? t('Deleted {names}', { names: label }) : t('Removed {names}; config kept', { names: label }))
       if (ok && purge && view.page === 'instance' && names.includes(view.name)) setView({ page: 'instances' })
       return ok
     },
-    restore: (name) => mutate(() => api.restore(name), `Restored '${name}'`),
+    restore: (name) => mutate(() => api.restore(name), t("Restored '{name}'", { name })),
     prune: async () => {
-      const ok = await mutate(() => api.prune(), 'Deleted the config folders of removed instances')
+      const ok = await mutate(() => api.prune(), t('Deleted the config folders of removed instances'))
       if (ok && view.page === 'instance') setView({ page: 'removed' })
       return ok
     },
     setShare: (name, on) => {
       const file = `~/${toolFor(name).mainDir}/${toolFor(name).share}`
-      return mutate(() => api.setShare(name, on), on ? `'${name}' now loads your ${file}` : `'${name}' no longer loads your ${file}`)
+      return mutate(() => api.setShare(name, on), on ? t("'{name}' now loads your {file}", { name, file }) : t("'{name}' no longer loads your {file}", { name, file }))
     },
     installCli: async () => {
       const update = system?.cli.installAction === 'update'
-      const ok = await mutate(() => api.installCli(), update ? 'Updated the ai-instances command' : 'Installed the ai-instances command')
+      const ok = await mutate(() => api.installCli(), update ? t('Updated the ai-instances command') : t('Installed the ai-instances command'))
       await refreshSystem()
       return ok
     },

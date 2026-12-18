@@ -1,3 +1,4 @@
+import ArrowBackRounded from '@mui/icons-material/ArrowBackRounded'
 import ContentCopyRounded from '@mui/icons-material/ContentCopyRounded'
 import { Avatar, Box, IconButton, LinearProgress, Skeleton, Stack, Tooltip, Typography, type SxProps, type Theme } from '@mui/material'
 import { alpha, useTheme } from '@mui/material/styles'
@@ -6,6 +7,7 @@ import type { LoginState, LoginStatus, UsageLimit } from '../../../shared/types'
 import { labelOf, toolFor } from '../../../shared/names'
 import type { ToolId } from '../../../shared/tools'
 import { nameHue, relativeTime, untilTime } from '../format'
+import { dateLocale, msg, t, tm } from '../i18n'
 import { useStore } from '../store'
 import { MONO } from '../theme'
 import { hasReset, isOutdated, type KnownUsage } from '../usage'
@@ -76,9 +78,9 @@ export function StatusDot({ running, size = 8 }: { running: boolean; size?: numb
 
 export function StatusLabel({ pids, removed }: { pids: number[] | undefined; removed?: boolean }): ReactNode {
   const running = !!pids && pids.length > 0
-  const label = removed ? 'Removed' : running ? (pids.length > 1 ? `Running (${pids.length})` : 'Running') : 'Idle'
+  const label = removed ? t('Removed') : running ? t('Running') + (pids.length > 1 ? ` (${pids.length})` : '') : t('Idle')
   return (
-    <Tooltip title={running ? `Process${pids.length > 1 ? 'es' : ''}: ${pids.join(', ')}` : ''}>
+    <Tooltip title={running ? t('Processes: {ids}', { ids: pids.join(', ') }) : ''}>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', whiteSpace: 'nowrap' }}>
         <StatusDot running={running} />
         <Typography variant="body2" sx={{ color: running ? 'success.main' : 'text.secondary', fontWeight: running ? 600 : 400 }}>
@@ -89,9 +91,15 @@ export function StatusLabel({ pids, removed }: { pids: number[] | undefined; rem
   )
 }
 
+/** An arrow back, which is to the right in languages written from right to left. */
+export function BackIcon({ fontSize }: { fontSize?: 'small' }): ReactNode {
+  const { direction } = useTheme()
+  return <ArrowBackRounded fontSize={fontSize} sx={direction === 'rtl' ? { transform: 'scaleX(-1)' } : undefined} />
+}
+
 export function Mono({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }): ReactNode {
   return (
-    <Box component="span" sx={{ fontFamily: MONO, fontSize: '0.92em', ...sx }}>
+    <Box component="span" dir="ltr" sx={{ fontFamily: MONO, fontSize: '0.92em', ...sx }}>
       {children}
     </Box>
   )
@@ -100,8 +108,8 @@ export function Mono({ children, sx }: { children: ReactNode; sx?: SxProps<Theme
 export function CopyButton({ text, what, size = 'small' }: { text: string; what?: string; size?: 'small' | 'medium' }): ReactNode {
   const { copy } = useStore()
   return (
-    <Tooltip title="Copy">
-      <IconButton size={size} onClick={() => copy(text, what)} aria-label="Copy">
+    <Tooltip title={t('Copy')}>
+      <IconButton size={size} onClick={() => copy(text, what)} aria-label={t('Copy')}>
         <ContentCopyRounded fontSize="inherit" />
       </IconButton>
     </Tooltip>
@@ -119,6 +127,7 @@ export function CommandBox({ command, label, prompt = '$' }: { command: string; 
       )}
       <Stack
         direction="row"
+        dir="ltr"
         sx={{
           alignItems: 'center',
           bgcolor: 'shell.code',
@@ -139,7 +148,7 @@ export function CommandBox({ command, label, prompt = '$' }: { command: string; 
           )}
           {command}
         </Box>
-        <CopyButton text={command} what="Command copied" />
+        <CopyButton text={command} what={t('Command copied')} />
       </Stack>
     </Box>
   )
@@ -195,24 +204,24 @@ export function EmptyState({ icon, title, children, action }: { icon: ReactNode;
 
 /** Shows the equivalent CLI command under a dialog's form. */
 export function EquivalentCommand({ command }: { command: string }): ReactNode {
-  return <CommandBox command={command} label="Equivalent command" />
+  return <CommandBox command={command} label={t('Equivalent command')} />
 }
 
 // ---- login and usage -------------------------------------------------------------
 
 const LOGIN_TEXT: Record<LoginState, string> = {
-  'logged-in': 'Logged in',
-  'logged-out': 'Not logged in',
-  expired: 'Login expired',
-  rejected: 'Login rejected',
-  unknown: 'Login unknown'
+  'logged-in': msg('Logged in'),
+  'logged-out': msg('Not logged in'),
+  expired: msg('Login expired'),
+  rejected: msg('Login rejected'),
+  unknown: msg('Login unknown')
 }
 
 const LOGIN_HINT: Record<LoginState, string> = {
   'logged-in': '',
-  'logged-out': 'Start the instance and log in.',
-  expired: 'Start the instance and log in again.',
-  rejected: 'The server no longer accepts this login. Start the instance and log in again.',
+  'logged-out': msg('Start the instance and log in.'),
+  expired: msg('Start the instance and log in again.'),
+  rejected: msg('The server no longer accepts this login. Start the instance and log in again.'),
   unknown: ''
 }
 
@@ -228,11 +237,11 @@ export function LoginLabel({ status, variant = 'body2' }: { status: LoginStatus;
   const ok = status.state === 'logged-in'
   const color = loginColor(status.state) ?? (ok ? 'success.main' : 'text.disabled')
   return (
-    <Tooltip title={status.error ?? LOGIN_HINT[status.state]}>
+    <Tooltip title={status.error ? tm(status.error) : t(LOGIN_HINT[status.state])}>
       <Stack direction="row" spacing={0.75} component="span" sx={{ alignItems: 'center', display: 'inline-flex', whiteSpace: 'nowrap' }}>
         <Box component="span" sx={{ width: 7, height: 7, borderRadius: '50%', bgcolor: color, flexShrink: 0 }} />
         <Typography component="span" variant={variant} sx={{ color: ok ? 'text.primary' : color, fontWeight: ok ? 400 : 600 }}>
-          {LOGIN_TEXT[status.state]}
+          {t(LOGIN_TEXT[status.state])}
         </Typography>
       </Stack>
     </Tooltip>
@@ -247,10 +256,10 @@ function usageColor(limit: UsageLimit): 'primary' | 'warning' | 'error' {
 }
 
 const SHORT_LABELS: Record<string, string> = {
-  session: 'Session',
-  five_hour: 'Session',
-  weekly_all: 'Week',
-  seven_day: 'Week',
+  session: msg('Session'),
+  five_hour: msg('Session'),
+  weekly_all: msg('Week'),
+  seven_day: msg('Week'),
   weekly_opus: 'Opus',
   seven_day_opus: 'Opus',
   weekly_sonnet: 'Sonnet',
@@ -262,9 +271,9 @@ function resetText(limit: UsageLimit): string {
   const at = new Date(limit.resetsAt)
   const sameDay = at.toDateString() === new Date().toDateString()
   const when = sameDay
-    ? at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    : at.toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-  return hasReset(limit) ? `Was reset ${when}` : `Resets ${untilTime(limit.resetsAt)} (${when})`
+    ? at.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit' })
+    : at.toLocaleString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  return hasReset(limit) ? t('Was reset {time}', { time: when }) : t('Resets {when} ({time})', { when: untilTime(limit.resetsAt), time: when })
 }
 
 function pct(n: number): string {
@@ -273,19 +282,19 @@ function pct(n: number): string {
 
 /** When the numbers were read, e.g. "3 hours ago". */
 export function measuredTime(usage: KnownUsage): string {
-  return relativeTime(new Date(usage.measuredAt ?? usage.checkedAt).toISOString()).toLowerCase()
+  return relativeTime(new Date(usage.measuredAt ?? usage.checkedAt).toISOString(), true)
 }
 
 /** A usage limit with its bar, percentage and reset time (instance page). */
 export function UsageMeter({ limit, outdated }: { limit: UsageLimit; outdated: boolean }): ReactNode {
   // Reset since it was read: the percentage is no longer true.
   const reset = hasReset(limit)
-  const used = reset ? 'Reset since the last check' : `${pct(limit.percent)} used`
+  const used = reset ? t('Reset since the last check') : t('{percent} used', { percent: pct(limit.percent) })
   return (
     <Box sx={{ opacity: outdated ? 0.6 : 1 }}>
       <Stack direction="row" sx={{ alignItems: 'baseline', mb: 0.5 }}>
         <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
-          {limit.label}
+          {tm(limit.label)}
         </Typography>
         <Typography variant="body2" sx={{ fontWeight: 600, color: reset ? 'text.secondary' : `${usageColor(limit)}.main` }}>
           {used}
@@ -296,7 +305,7 @@ export function UsageMeter({ limit, outdated }: { limit: UsageLimit; outdated: b
         value={reset ? 0 : Math.min(100, Math.max(0, limit.percent))}
         color={usageColor(limit)}
         sx={{ height: 8, borderRadius: 4 }}
-        aria-label={`${limit.label}: ${used}`}
+        aria-label={`${tm(limit.label)}: ${used}`}
       />
       {limit.resetsAt && (
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
@@ -321,17 +330,17 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
     </Tooltip>
   )
   const tool = toolFor(name)
-  if (!tool.usage) return dash(tool.usageHelp)
-  if (!settings.checkUsage) return dash('Plan usage checks are turned off in Settings')
+  if (!tool.usage) return dash(t(tool.usageHelp))
+  if (!settings.checkUsage) return dash(tm('Plan usage checks are turned off in Settings.'))
   if (!login) return <Skeleton width={110} />
-  if (login.state !== 'logged-in' && login.state !== 'unknown') return dash(LOGIN_TEXT[login.state])
+  if (login.state !== 'logged-in' && login.state !== 'unknown') return dash(t(LOGIN_TEXT[login.state]))
   if (!usage) return <Skeleton width={110} />
   if (usage.limits.length === 0) {
-    if (!usage.error) return dash('No usage limits reported')
+    if (!usage.error) return dash(t('No usage limits reported'))
     return (
-      <Tooltip title={usage.error}>
+      <Tooltip title={tm(usage.error)}>
         <Typography variant="caption" component="span" sx={{ color: 'warning.main', fontWeight: 600 }}>
-          Unavailable
+          {t('Unavailable')}
         </Typography>
       </Tooltip>
     )
@@ -344,12 +353,14 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
         <Box>
           {usage.limits.map((l) => (
             <div key={l.kind}>
-              {l.label}:{' '}
-              {hasReset(l) ? 'reset since the last check' : `${pct(l.percent)} used${l.resetsAt ? ` · resets ${untilTime(l.resetsAt)}` : ''}`}
+              {tm(l.label)}:{' '}
+              {hasReset(l)
+                ? t('reset since the last check')
+                : t('{percent} used', { percent: pct(l.percent) }) + (l.resetsAt ? ` · ${t('resets {when}', { when: untilTime(l.resetsAt) })}` : '')}
             </div>
           ))}
-          <div>Read {measuredTime(usage)}</div>
-          {usage.error && <div>Not updated: {usage.error}</div>}
+          <div>{t('Read {when}', { when: measuredTime(usage) })}</div>
+          {usage.error && <div>{t('Not updated: {reason}', { reason: tm(usage.error) })}</div>}
         </Box>
       }
     >
@@ -357,7 +368,7 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
         {shown.map((l) => (
           <Stack key={l.kind} direction="row" spacing={1} sx={{ alignItems: 'center', opacity: outdated ? 0.6 : 1 }}>
             <Typography variant="caption" sx={{ width: 48, color: 'text.secondary', flexShrink: 0 }}>
-              {SHORT_LABELS[l.kind] ?? l.label}
+              {SHORT_LABELS[l.kind] ? t(SHORT_LABELS[l.kind]) : tm(l.label)}
             </Typography>
             <LinearProgress
               variant="determinate"
@@ -369,13 +380,13 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
               variant="caption"
               sx={{ width: 32, textAlign: 'right', fontWeight: 600, color: hasReset(l) ? 'text.secondary' : `${usageColor(l)}.main` }}
             >
-              {hasReset(l) ? 'reset' : pct(l.percent)}
+              {hasReset(l) ? t('reset') : pct(l.percent)}
             </Typography>
           </Stack>
         ))}
         {outdated && (
           <Typography variant="caption" sx={{ color: 'warning.main', lineHeight: 1.3 }}>
-            Outdated · {measuredTime(usage)}
+            {t('Outdated')} · {measuredTime(usage)}
           </Typography>
         )}
       </Stack>

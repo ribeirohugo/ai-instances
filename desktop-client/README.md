@@ -28,6 +28,12 @@ What differs between AIs is in a few places:
 | What the assistant is told (with the guides in `../docs`, built in), and the check of what it suggests | `src/main/assistantPrompt.ts`, `src/main/assistantProposals.ts` |
 | Telling which AI a process is | `src/main/processes.ts` |
 
+The texts of the UI are in English in the code, inside `t()` (see
+`src/renderer/src/i18n.ts`), and their translations in
+`src/renderer/src/locales/`. A test fails when a language misses one. To add a
+language, add it to `src/shared/languages.ts` and `i18n.ts`, with its file. In Arabic the
+window is mirrored: commands, paths and code need `dir="ltr"` (as `Mono` has).
+
 Login checks and actions put back the modified time of the files that tell an
 instance's last use, so checking an instance does not make it look used.
 
@@ -112,7 +118,7 @@ src/
     installer.ts   downloads and installs them (electron-updater)
     index.ts       window and IPC handlers
   preload/       the window.api bridge (context-isolated)
-  shared/        types, AIs, actions and name rules used by both sides
+  shared/        languages, types, AIs, actions and name rules used by both sides
   renderer/      React + MUI user interface
     src/components/  pages, dialogs, terminal panel, assistant, status bar
 ```

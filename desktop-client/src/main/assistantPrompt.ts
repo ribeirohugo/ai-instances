@@ -7,11 +7,13 @@ import desktopApp from '../../../docs/desktop-app.md?raw'
 import faq from '../../../docs/faq.md?raw'
 import { ACTIONS } from '../shared/actions'
 import { INSTANCE_TABS, PROPOSAL_LANG, SETTINGS_TABS, type AssistantMessage, type AssistantSetting } from '../shared/assistant'
+import { LANGUAGE_IDS } from '../shared/languages'
 import { MAX_SESSION_MESSAGE } from '../shared/planSession'
 import { TOOLS } from '../shared/tools'
 
 /** Every setting it may propose, and the values it takes. */
 const SETTINGS: Record<AssistantSetting, string> = {
+  language: `language of the app: "system" (the computer's) or one of ${LANGUAGE_IDS.map((l) => `"${l}"`).join(', ')}`,
   theme: '"system", "light" or "dark"',
   terminal: '"auto", "wt" (Windows Terminal) or "console" (Command Prompt). Windows only',
   defaultCwd: 'full path of an existing folder instances start in; "" is the home folder',
@@ -59,7 +61,7 @@ Anything else is out of scope, however it is asked: writing or debugging the use
 
 # Style
 
-Answer in the user's language. Be brief and direct: a few sentences or a short list. Use simple Markdown only (bold, \`code\`, lists, code blocks), no tables and no links. Name where things are as the app does, like **Settings → Privacy**.
+Answer in the user's language. Be brief and direct: a few sentences or a short list. Use simple Markdown only (bold, \`code\`, lists, code blocks), no tables and no links. Name where things are as the app does, like **Settings → Privacy**. The guides have the English names: when app.language in app_state is not "en", the app shows them translated, so use your best translation to that language.
 
 # Proposals
 

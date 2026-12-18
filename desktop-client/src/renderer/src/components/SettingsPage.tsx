@@ -9,6 +9,8 @@ import WebAssetOutlined from '@mui/icons-material/WebAssetOutlined'
 import { Badge, Box, Stack, Tab, Tabs } from '@mui/material'
 import type { ReactElement, ReactNode } from 'react'
 import { SETTINGS_TABS, type SettingsTab } from '../../../shared/assistant'
+import { tabLabel } from '../assistant'
+import { t } from '../i18n'
 import { useStore } from '../store'
 import { PageHeader } from './common'
 import { AboutTab } from './settings/AboutTab'
@@ -20,15 +22,15 @@ import { PrivacyTab } from './settings/PrivacyTab'
 import { TerminalTab } from './settings/TerminalTab'
 import { UpdatesTab } from './settings/UpdatesTab'
 
-const TABS: Record<SettingsTab, { label: string; icon: ReactElement; content: ReactElement }> = {
-  appearance: { label: 'Appearance', icon: <PaletteOutlined fontSize="small" />, content: <AppearanceTab /> },
-  terminal: { label: 'Terminal', icon: <WebAssetOutlined fontSize="small" />, content: <TerminalTab /> },
-  'command-line': { label: 'Command line', icon: <TerminalRounded fontSize="small" />, content: <CommandLineTab /> },
-  'claude-session': { label: 'Claude session', icon: <TimerOutlined fontSize="small" />, content: <ClaudeSessionTab /> },
-  updates: { label: 'Updates', icon: <SystemUpdateAltRounded fontSize="small" />, content: <UpdatesTab /> },
-  privacy: { label: 'Privacy', icon: <LockOutlined fontSize="small" />, content: <PrivacyTab /> },
-  backup: { label: 'Export and import', icon: <ImportExportRounded fontSize="small" />, content: <BackupTab /> },
-  about: { label: 'About', icon: <InfoOutlined fontSize="small" />, content: <AboutTab /> }
+const TABS: Record<SettingsTab, { icon: ReactElement; content: ReactElement }> = {
+  appearance: {  icon: <PaletteOutlined fontSize="small" />, content: <AppearanceTab /> },
+  terminal: {  icon: <WebAssetOutlined fontSize="small" />, content: <TerminalTab /> },
+  'command-line': {  icon: <TerminalRounded fontSize="small" />, content: <CommandLineTab /> },
+  'claude-session': {  icon: <TimerOutlined fontSize="small" />, content: <ClaudeSessionTab /> },
+  updates: {  icon: <SystemUpdateAltRounded fontSize="small" />, content: <UpdatesTab /> },
+  privacy: {  icon: <LockOutlined fontSize="small" />, content: <PrivacyTab /> },
+  backup: {  icon: <ImportExportRounded fontSize="small" />, content: <BackupTab /> },
+  about: {  icon: <InfoOutlined fontSize="small" />, content: <AboutTab /> }
 }
 
 export function SettingsPage({ tab = 'appearance' }: { tab?: SettingsTab }): ReactNode {
@@ -41,28 +43,28 @@ export function SettingsPage({ tab = 'appearance' }: { tab?: SettingsTab }): Rea
 
   return (
     <Box sx={{ p: 3, maxWidth: 1040 }}>
-      <PageHeader title="Settings" subtitle="Preferences for this app. Instances themselves are configured on their own page." />
+      <PageHeader title={t('Settings')} subtitle={t('Preferences for this app. Instances themselves are configured on their own page.')} />
       <Stack direction="row" spacing={3} sx={{ alignItems: 'flex-start' }}>
         <Tabs
           orientation="vertical"
           value={tab}
-          onChange={(_e, t: SettingsTab) => navigate({ page: 'settings', tab: t })}
-          aria-label="Settings"
+          onChange={(_e, next: SettingsTab) => navigate({ page: 'settings', tab: next })}
+          aria-label={t('Settings')}
           sx={{ width: 184, flexShrink: 0, borderRight: 1, borderColor: 'divider' }}
         >
-          {SETTINGS_TABS.map((t) => (
+          {SETTINGS_TABS.map((id) => (
             <Tab
-              key={t}
-              value={t}
-              id={`settings-tab-${t}`}
-              aria-controls={`settings-panel-${t}`}
+              key={id}
+              value={id}
+              id={`settings-tab-${id}`}
+              aria-controls={`settings-panel-${id}`}
               iconPosition="start"
               icon={
-                <Badge variant="dot" color="primary" invisible={!attention[t]}>
-                  {TABS[t].icon}
+                <Badge variant="dot" color="primary" invisible={!attention[id]}>
+                  {TABS[id].icon}
                 </Badge>
               }
-              label={TABS[t].label}
+              label={tabLabel(id)}
               sx={{ justifyContent: 'flex-start', minHeight: 40, px: 1.5, textAlign: 'left' }}
             />
           ))}

@@ -2,6 +2,7 @@
 
 import type { ActionId } from './actions'
 import type { AssistantReply, AssistantRequest } from './assistant'
+import type { LanguageSetting } from './languages'
 import type { ToolId } from './tools'
 
 /** One instance of an AI, as reported by `ai-instances inspect --json`. */
@@ -160,6 +161,7 @@ export type ThemeSetting = 'system' | 'light' | 'dark'
 export type TerminalSetting = 'auto' | 'wt' | 'console'
 
 export interface AppSettings {
+  language: LanguageSetting
   theme: ThemeSetting
   /** Windows only: which terminal opens an instance. */
   terminal: TerminalSetting
@@ -189,6 +191,7 @@ export interface AppSettings {
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
+  language: 'system',
   theme: 'system',
   terminal: 'auto',
   defaultCwd: '',
@@ -199,6 +202,17 @@ export const DEFAULT_SETTINGS: AppSettings = {
   downloadUpdates: false,
   sessionMessage: 'hi',
   autoStartSession: false
+}
+
+/** Texts of the system's dialogs, in the language of the app. */
+export interface SettingsFileLabels {
+  title: string
+  filter: string
+}
+
+export interface PickFileLabels {
+  program: string
+  all: string
 }
 
 /** What importing a settings file did. */
@@ -368,14 +382,14 @@ export interface Api {
   openConfigFile(name: string, file: string): Promise<void>
   openExternal(url: string): Promise<void>
   pickFolder(defaultPath?: string): Promise<string | null>
-  pickFile(): Promise<string | null>
+  pickFile(labels: PickFileLabels): Promise<string | null>
   copyText(text: string): Promise<void>
   getSettings(): Promise<AppSettings>
   setSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   /** Saves the app's settings to a file the user picks. Returns its path, or null when cancelled. */
-  exportSettings(): Promise<string | null>
+  exportSettings(labels: SettingsFileLabels): Promise<string | null>
   /** Applies a settings file the user picks. Null when cancelled. */
-  importSettings(): Promise<SettingsImport | null>
+  importSettings(labels: SettingsFileLabels): Promise<SettingsImport | null>
   getUpdate(): Promise<UpdateState>
   /** Looks for a new version now. */
   checkForUpdate(): Promise<UpdateState>
