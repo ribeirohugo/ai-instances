@@ -9,6 +9,8 @@ import { TOOLS, type Tool } from '../shared/tools'
 
 export const isWindows = process.platform === 'win32'
 export const isMac = process.platform === 'darwin'
+/** Runs from a Microsoft Store (MSIX) package; see msix/README.md for what differs. */
+export const isStoreApp = process.windowsStore === true
 
 export const home = homedir()
 export const binDir = process.env.AI_INSTANCE_BIN || join(home, '.local', 'bin')

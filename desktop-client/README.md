@@ -53,6 +53,9 @@ npm run dist:mac     # macOS: .dmg
 npm run dist:linux   # Linux: AppImage
 ```
 
+The Microsoft Store package (`npm run msix`) has a folder of its own: see
+[`msix/README.md`](msix/README.md).
+
 Build each platform's package on that platform (or in CI): Linux packages on
 Linux, macOS ones on a Mac. Packaging needs Go 1.27: `npm run build:core`
 builds `../core` for the target into `core-bin/`, which is bundled into the
@@ -117,6 +120,7 @@ src/
 For screenshots and debugging, `AI_INSTANCES_DESKTOP_VIEW` opens a given
 page (e.g. `instance/copilot-work/settings.json&console` or `settings/updates`; `&assistant` opens the assistant) and
 `AI_INSTANCES_DESKTOP_SCREENSHOT=<file.png>` saves a screenshot of the
-window after it loads, then quits.
+window after it loads, then quits. `AI_INSTANCES_DESKTOP_SCREENSHOT_SIZE=1400x950`
+sets the size of the window for it.
 
 Not affiliated with Anthropic, GitHub, OpenAI or Docker.

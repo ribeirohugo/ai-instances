@@ -29,7 +29,8 @@ export function UpdatesTab(): ReactNode {
             update.checkedAt !== null && <Alert severity="success">You have the latest version.</Alert>
           )}
           <CliInstallAlert />
-          {(update.phase === 'idle' || update.phase === 'available') && (
+          {system?.storeApp && <Typography variant="body2">The Microsoft Store updates this app.</Typography>}
+          {system && !system.storeApp && (update.phase === 'idle' || update.phase === 'available') && (
             <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
               <Button startIcon={<RefreshRounded />} disabled={update.checking} onClick={() => void api.checkForUpdate()}>
                 {update.checking ? 'Checking…' : 'Check for updates'}
@@ -44,23 +45,25 @@ export function UpdatesTab(): ReactNode {
         </Stack>
       </Card>
 
-      <Card title="Automatic updates">
-        <SettingSwitch
-          name="checkUpdates"
-          label="Check for updates automatically"
-          hint={
-            <>
-              At start and every 6 hours. Asks <Mono>api.github.com</Mono> for the latest release.
-            </>
-          }
-        />
-        <SettingSwitch
-          name="downloadUpdates"
-          label="Download updates automatically"
-          hint="You still choose when to restart and install."
-          disabled={!settings.checkUpdates}
-        />
-      </Card>
+      {system && !system.storeApp && (
+        <Card title="Automatic updates">
+          <SettingSwitch
+            name="checkUpdates"
+            label="Check for updates automatically"
+            hint={
+              <>
+                At start and every 6 hours. Asks <Mono>api.github.com</Mono> for the latest release.
+              </>
+            }
+          />
+          <SettingSwitch
+            name="downloadUpdates"
+            label="Download updates automatically"
+            hint="You still choose when to restart and install."
+            disabled={!settings.checkUpdates}
+          />
+        </Card>
+      )}
     </>
   )
 }

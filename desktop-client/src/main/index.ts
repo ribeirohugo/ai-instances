@@ -20,7 +20,7 @@ import { runAction } from './actions'
 import { Assistant } from './assistant'
 import { Cli, splitArgs, toolVersion } from './cli'
 import { createInstaller } from './installer'
-import { binDir, configDir, home, isMac, isWindows, launcherPath } from './paths'
+import { binDir, configDir, home, isMac, isStoreApp, isWindows, launcherPath } from './paths'
 import { AutoSessions, startPlanSession } from './planSession'
 import { getRunning, stopProcessWorker } from './processes'
 import { exportSettings, readSettingsFile, SettingsStore } from './settings'
@@ -49,6 +49,7 @@ const updater: Updater = new Updater({
   installer: createInstaller((err) => updater.installFailed(err)),
   fetch: (url, init) => net.fetch(url, init),
   settings: () => settings.get(),
+  store: isStoreApp,
   onState: (state) => {
     if (win && !win.isDestroyed()) win.webContents.send('update:state', state)
   }
@@ -91,6 +92,7 @@ async function loadSystemInfo(): Promise<SystemInfo> {
   return Promise.all([loc ? cli.version() : Promise.resolve(null), versions]).then(([version, tools]) => ({
     platform: process.platform,
     appVersion: app.getVersion(),
+    storeApp: isStoreApp,
     electronVersion: process.versions.electron,
     home,
     binDir,
@@ -467,8 +469,11 @@ function createWindow(): void {
 
   // Development aid: AI_INSTANCES_DESKTOP_SCREENSHOT=<file.png> saves a
   // screenshot of the window once it has loaded, then quits.
+  // AI_INSTANCES_DESKTOP_SCREENSHOT_SIZE=<width>x<height> sets its size.
   const shot = process.env.AI_INSTANCES_DESKTOP_SCREENSHOT
   if (shot) {
+    const size = /^(\d+)x(\d+)$/.exec(process.env.AI_INSTANCES_DESKTOP_SCREENSHOT_SIZE ?? '')
+    if (size) win.setContentSize(Number(size[1]), Number(size[2]))
     win.webContents.once('did-finish-load', () => {
       setTimeout(async () => {
         const image = await win!.webContents.capturePage()
@@ -494,7 +499,8 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(() => {
-    if (isWindows) app.setAppUserModelId('io.github.ribeirohugo.ai-instances-desktop')
+    // A Store package has an id of its own.
+    if (isWindows && !isStoreApp) app.setAppUserModelId('io.github.ribeirohugo.ai-instances-desktop')
     registerIpc()
     createWindow()
     updater.start()

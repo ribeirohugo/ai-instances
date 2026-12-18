@@ -4,17 +4,18 @@
 
 import { app } from 'electron'
 import electronUpdater, { type ProgressInfo } from 'electron-updater'
-import { isWindows } from './paths'
+import { isStoreApp, isWindows } from './paths'
 import type { Installer } from './updater'
 
 /**
  * The installer for this copy of the app, or null when it cannot replace
  * itself: the portable version is a single file the user keeps anywhere, macOS
- * only updates signed apps, and in development there is nothing installed.
+ * only updates signed apps, the Microsoft Store updates the copies it installs,
+ * and in development there is nothing installed.
  * Tells `onInstallError` when an installation did not start.
  */
 export function createInstaller(onInstallError: (err: Error) => void): Installer | null {
-  if (!app.isPackaged) return null
+  if (!app.isPackaged || isStoreApp) return null
   const supported = isWindows ? !process.env.PORTABLE_EXECUTABLE_FILE : process.platform === 'linux' && !!process.env.APPIMAGE
   if (!supported) return null
 

@@ -182,4 +182,14 @@ describe('downloading and installing', () => {
     expect(installer?.download).not.toHaveBeenCalled()
     expect(installer?.install).not.toHaveBeenCalled()
   })
+
+  it('never asks GitHub when the Microsoft Store updates the app', async () => {
+    const fetch = vi.fn()
+    const settings = (): { checkUpdates: boolean; downloadUpdates: boolean } => ({ checkUpdates: true, downloadUpdates: true })
+    const updater = new Updater({ current: '0.3.0', installer: null, fetch, settings, onState: () => undefined, store: true })
+    updater.start()
+    expect(await updater.check()).toMatchObject({ phase: 'idle', checkedAt: null })
+    updater.stop()
+    expect(fetch).not.toHaveBeenCalled()
+  })
 })

@@ -39,6 +39,8 @@ export interface UpdaterOptions {
   /** Read on every check, so changing a setting takes effect at once. */
   settings: () => { checkUpdates: boolean; downloadUpdates: boolean }
   onState: (state: UpdateState) => void
+  /** The Microsoft Store updates this copy, so it never looks for new versions itself. */
+  store?: boolean
 }
 
 /** Reads GitHub's answer about a release; null when it is not that. */
@@ -67,6 +69,7 @@ export class Updater {
   /** Checks now and every few hours, while the setting is on. */
   start(): void {
     this.stop()
+    if (this.options.store) return
     const tick = (): void => {
       if (this.options.settings().checkUpdates) void this.check(true)
     }
@@ -84,6 +87,7 @@ export class Updater {
    * failed: being offline is not something to bother the user with.
    */
   check(background = false): Promise<UpdateState> {
+    if (this.options.store) return Promise.resolve(this.get())
     this.pending ??= this.runCheck(background).finally(() => (this.pending = null))
     return this.pending
   }

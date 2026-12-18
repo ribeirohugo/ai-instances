@@ -33,6 +33,7 @@ const login = (state: LoginStatus['state']): LoginStatus => ({
 const system: SystemInfo = {
   platform: 'linux',
   appVersion: '1.0.0',
+  storeApp: false,
   electronVersion: '45.0.0',
   home: '/home/jane',
   binDir: '/home/jane/.local/bin',

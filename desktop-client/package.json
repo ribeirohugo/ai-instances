@@ -21,7 +21,10 @@
     "dist": "npm run build && npm run build:core && electron-builder",
     "dist:win": "npm run build && node scripts/build-core.mjs --platform win32 && electron-builder --win",
     "dist:mac": "npm run build && node scripts/build-core.mjs --platform darwin && electron-builder --mac",
-    "dist:linux": "npm run build && node scripts/build-core.mjs --platform linux && electron-builder --linux"
+    "dist:linux": "npm run build && node scripts/build-core.mjs --platform linux && electron-builder --linux",
+    "msix": "npm run build && node msix/build.mjs",
+    "msix:art": "node msix/make-art.mjs && python msix/generate-store-art.py",
+    "msix:screenshots": "npm run build && node msix/make-screenshots.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

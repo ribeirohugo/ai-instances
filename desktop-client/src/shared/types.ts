@@ -118,6 +118,8 @@ export interface InstalledCli {
 export interface SystemInfo {
   platform: string
   appVersion: string
+  /** Installed from the Microsoft Store, which updates it. */
+  storeApp: boolean
   electronVersion: string
   home: string
   binDir: string
