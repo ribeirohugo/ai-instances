@@ -1,7 +1,7 @@
 {
   "name": "ai-instances-desktop",
   "productName": "AI Instances",
-  "version": "0.10.0",
+  "version": "1.0.0",
   "description": "Desktop app to manage instances of Claude Code, GitHub Copilot CLI and Codex visually (a GUI for the ai-instances command).",
   "main": "./out/main/index.js",
   "author": "Hugo Ribeiro",

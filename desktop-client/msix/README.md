@@ -49,10 +49,9 @@ Get-AppxPackage AIInstances.Test | Remove-AppxPackage
    reason, don't offer them for download elsewhere: Windows won't install them.
 4. Fill in the Store page with [`store-listing/store-listing.md`](store-listing/store-listing.md).
 
-**Versions:** the Store does not take versions that start with 0, so the package
-is always one major version ahead of the app: 0.9.0 is 1.9.0.0 in the Store, and
-1.0.0 will be 2.0.0.0. The app itself shows its own version. Every upload needs a
-higher version than the last one.
+**Versions:** the package has the app's version, with a fourth number that is
+always 0 (the Store keeps it for itself): 1.0.0 is 1.0.0.0 in the Store. Every
+upload needs a higher version than the last one.
 
 ## What is different in the Store version
 

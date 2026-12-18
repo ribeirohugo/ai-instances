@@ -11,16 +11,15 @@ const TEST = {
 const ARCHS = ['x64', 'arm64']
 
 /**
- * The package's version. The Store wants four numbers, the first not 0 and the
- * last 0 (it is the Store's own). The app is still at 0.x, so the first one is
- * always one higher than the app's: versions then keep growing after 1.0.0 too.
+ * The package's version: the app's, or MSIX_VERSION, with a fourth number. The
+ * Store wants the first not 0 and the last 0 (it is the Store's own).
  */
 export function packageVersion(appVersion, override = '') {
+  const source = override ? 'MSIX_VERSION' : 'the version in package.json'
   const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(override || appVersion)
-  if (!m) throw new Error(`${override ? 'MSIX_VERSION' : 'the version in package.json'} must be major.minor.patch: ${override || appVersion}`)
-  const [major, minor, patch] = m.slice(1).map(Number)
-  const parts = [override ? major : major + 1, minor, patch]
-  if (parts[0] === 0) throw new Error('MSIX_VERSION cannot start with 0: the Store rejects it')
+  if (!m) throw new Error(`${source} must be major.minor.patch: ${override || appVersion}`)
+  const parts = m.slice(1).map(Number)
+  if (parts[0] === 0) throw new Error(`${source} cannot start with 0: the Store rejects it`)
   if (parts.some((n) => n > 65535)) throw new Error(`Version numbers cannot be over 65535: ${parts.join('.')}`)
   return [...parts, 0].join('.')
 }
