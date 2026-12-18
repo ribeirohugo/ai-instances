@@ -15,6 +15,7 @@ import type {
   UpdateState
 } from '../../shared/types'
 import { DEFAULT_SETTINGS, NO_UPDATE } from '../../shared/types'
+import { SETTINGS_TABS, type SettingsTab } from '../../shared/assistant'
 import { actionCommand, getAction, type ActionId } from '../../shared/actions'
 import { toolFor } from '../../shared/names'
 import { api } from './api'
@@ -23,9 +24,6 @@ import { loadUsage, mergeUsage, needsUsage, saveUsage, usageOwner, type KnownUsa
 
 /** overview, actions, shell, inspect, or the name of a config file. */
 export type InstanceTab = string
-
-export const SETTINGS_TABS = ['appearance', 'terminal', 'command-line', 'claude-session', 'updates', 'privacy', 'backup', 'about'] as const
-export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 export type View =
   | { page: 'instances' }
@@ -81,6 +79,7 @@ interface Store {
   view: View
   query: string
   consoleOpen: boolean
+  assistantOpen: boolean
   dialog: DialogState
   notice: Notice | null
 
@@ -97,6 +96,7 @@ interface Store {
   navigate(view: View): void
   setQuery(q: string): void
   setConsoleOpen(open: boolean): void
+  setAssistantOpen(open: boolean): void
   openDialog(d: DialogState): void
   closeDialog(): void
   notify(message: string, severity?: Severity): void
@@ -137,8 +137,8 @@ export function useStore(): Store {
   return s
 }
 
-/** Reads the start page from the URL hash, e.g. #instance/copilot-work/settings.json, #settings/updates, #removed&console or #instances&create. */
-function initialView(): { view: View; console: boolean; create: boolean } {
+/** Reads the start page from the URL hash, e.g. #instance/copilot-work/settings.json, #settings/updates, #removed&console, #instances&create or #instances&assistant. */
+function initialView(): { view: View; console: boolean; create: boolean; assistant: boolean } {
   const [path, ...flags] = window.location.hash.replace(/^#/, '').split('&')
   const parts = path.split('/')
   let view: View = { page: 'instances' }
@@ -146,7 +146,7 @@ function initialView(): { view: View; console: boolean; create: boolean } {
   else if (parts[0] === 'sessions') view = { page: 'sessions' }
   else if (parts[0] === 'settings') view = { page: 'settings', tab: SETTINGS_TABS.find((t) => t === parts[1]) }
   else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] }
-  return { view, console: flags.includes('console'), create: flags.includes('create') }
+  return { view, console: flags.includes('console'), create: flags.includes('create'), assistant: flags.includes('assistant') }
 }
 
 function errorText(run: CliRun): string {
@@ -189,6 +189,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   const [view, setView] = useState<View>(start0.view)
   const [query, setQuery] = useState('')
   const [consoleOpen, setConsoleOpen] = useState(start0.console)
+  const [assistantOpen, setAssistantOpen] = useState(start0.assistant)
   const [dialog, setDialog] = useState<DialogState>(start0.create ? { kind: 'create' } : null)
   const [actionsBusy, setActionsBusy] = useState<Record<string, boolean>>({})
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -596,6 +597,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     view,
     query,
     consoleOpen,
+    assistantOpen,
     dialog,
     notice,
 
@@ -615,6 +617,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       if (q && view.page !== 'instances' && view.page !== 'removed' && view.page !== 'sessions') setView({ page: 'instances' })
     },
     setConsoleOpen,
+    setAssistantOpen,
     openDialog: setDialog,
     closeDialog: () => setDialog(null),
     notify,

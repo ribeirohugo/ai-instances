@@ -1,6 +1,7 @@
 // Types shared by the Electron main process, the preload bridge and the UI.
 
 import type { ActionId } from './actions'
+import type { AssistantReply, AssistantRequest } from './assistant'
 import type { ToolId } from './tools'
 
 /** One instance of an AI, as reported by `ai-instances inspect --json`. */
@@ -391,4 +392,9 @@ export interface Api {
   resumeSession(name: string, id: string, cwd: string, fork: boolean): Promise<void>
   /** Deletes sessions for good. */
   deleteSessions(name: string, ids: string[]): Promise<CliRun>
+  /** Asks the assistant. Uses tokens of the chosen instance's plan. One question at a time. */
+  askAssistant(request: AssistantRequest): Promise<AssistantReply>
+  stopAssistant(): Promise<void>
+  /** The answer so far, while it is written. */
+  onAssistantText(listener: (text: string) => void): () => void
 }

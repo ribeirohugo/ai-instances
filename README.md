@@ -198,7 +198,7 @@ A visual home for all your instances. It is built with Electron, React and Mater
 - **Updates:** the app tells you when there is a new version, and downloads and installs it when you say so. The CLI comes with it.
 - **Settings** in tabs, which you can export to a file and import on another computer.
 
-The login and usage checks never send a prompt, so they never use tokens. Only starting a 5-hour session does, when you click it or turn on doing it automatically. The app makes only two network requests on its own, the usage check and the update check, and you can turn each off in **Settings → Privacy**. Read the **[Desktop app guide →](docs/desktop-app.md)**
+The login and usage checks never send a prompt, so they never use tokens. Only starting a 5-hour session does, when you click it or turn on doing it automatically, and the built-in assistant, when you ask it something. The app makes only two network requests on its own, the usage check and the update check, and you can turn each off in **Settings → Privacy**. Read the **[Desktop app guide →](docs/desktop-app.md)**
 
 ## 🧠 How it works
 

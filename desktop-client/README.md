@@ -24,6 +24,8 @@ What differs between AIs is in a few places:
 | Config folders and the files that tell the last use | `src/main/paths.ts` |
 | Login checks, and plan usage for Claude Code | `src/main/account.ts` |
 | Starting the 5-hour session of a Claude plan, on a click or automatically | `src/main/planSession.ts`, `src/shared/planSession.ts` |
+| The assistant: its arguments and the changes it may suggest | `src/shared/assistant.ts` |
+| What the assistant is told (with the guides in `../docs`, built in), and the check of what it suggests | `src/main/assistantPrompt.ts`, `src/main/assistantProposals.ts` |
 | Telling which AI a process is | `src/main/processes.ts` |
 
 Login checks and actions put back the modified time of the files that tell an
@@ -96,6 +98,7 @@ src/
     cli.ts         finds, runs and installs the ai-instances command
     account.ts     login status of each AI, and plan usage
     planSession.ts starts the 5-hour session of a Claude plan
+    assistant.ts   runs the assistant of the sidebar (also assistantPrompt.ts, assistantProposals.ts)
     codexStatus.ts reads `codex login status`
     actions.ts     runs the commands of src/shared/actions.ts
     paths.ts       folders, files and environment of an instance
@@ -108,11 +111,11 @@ src/
   preload/       the window.api bridge (context-isolated)
   shared/        types, AIs, actions and name rules used by both sides
   renderer/      React + MUI user interface
-    src/components/  pages, dialogs, terminal panel, status bar
+    src/components/  pages, dialogs, terminal panel, assistant, status bar
 ```
 
 For screenshots and debugging, `AI_INSTANCES_DESKTOP_VIEW` opens a given
-page (e.g. `instance/copilot-work/settings.json&console` or `settings/updates`) and
+page (e.g. `instance/copilot-work/settings.json&console` or `settings/updates`; `&assistant` opens the assistant) and
 `AI_INSTANCES_DESKTOP_SCREENSHOT=<file.png>` saves a screenshot of the
 window after it loads, then quits.
 

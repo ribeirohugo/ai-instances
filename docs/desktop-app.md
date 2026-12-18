@@ -10,7 +10,7 @@ Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, 
   <img alt="The instances list" src="assets/screenshots/instances-light.png">
 </picture>
 
-**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Login and plan usage](#login-and-plan-usage) · [Starting the 5-hour session](#starting-the-5-hour-session) · [Running status](#running-status) · [Updates](#updates) · [Settings](#settings) · [Privacy](#privacy) · [Platform notes](#platform-notes)
+**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Assistant](#assistant) · [Login and plan usage](#login-and-plan-usage) · [Starting the 5-hour session](#starting-the-5-hour-session) · [Running status](#running-status) · [Updates](#updates) · [Settings](#settings) · [Privacy](#privacy) · [Platform notes](#platform-notes)
 
 ---
 
@@ -148,6 +148,23 @@ The UI sends only an action's id. The arguments come from a fixed list in `src/s
 
 Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `ai-instances` command the app runs, with its output, and you can type your own: `ls -a`, `inspect claude-work`, `run copilot-work`…
 
+## Assistant
+
+**AI**, at the top right, opens an assistant in a sidebar (<kbd>Ctrl</kbd>+<kbd>I</kbd>). Ask it about the app, its settings and your instances: how to set up a second account, what a setting does, or why a command isn't found. It knows these guides and the current state of the app, and answers in your language.
+
+It needs a Claude Code instance, or your original `claude`, that is logged in. Pick which one answers under the message field: each question uses a little of its plan, with the Haiku model. Nothing is sent until you ask.
+
+**It suggests, you decide.** A change comes as a card that says what it does, with a button. Nothing happens until you click it, and anything the app normally confirms, such as deleting or logging out, still asks. It can suggest changing the app's settings, opening a page, creating, renaming, opening or removing instances, sharing your `CLAUDE.md`, and running [actions](#actions).
+
+**What keeps it to its job:**
+
+- It runs Claude Code with **no tools**: it cannot read files, run commands or go online. If Claude Code starts with any tool or MCP server on, the app stops it.
+- It loads none of the instance's instructions, hooks, plugins, skills or MCP servers.
+- It is told to help with AI Instances and the setup of your AIs only, and to turn down anything else. Like any AI it can get things wrong, so this is guidance, not a guarantee. The limits on what it can *do* don't depend on it.
+- The app checks every suggestion against a fixed list, and drops the rest. It can't suggest a custom path of `ai-instances`, because that is a program the app runs, nor edit config files.
+
+**What is sent to Anthropic:** your messages, the app's settings and versions, and the name, login state, plan, last use, size and plan usage of each instance. Not your emails, organizations, logins, config files or sessions. The app doesn't save the conversation: **New conversation**, or closing the app, forgets it. Closing the sidebar keeps it.
+
 ## Login and plan usage
 
 | Check | How | Network |
@@ -157,7 +174,7 @@ Press <kbd>Ctrl</kbd>+<kbd>`</kbd> to open it. It shows every `ai-instances` com
 | Login, Codex | `codex login status` with the instance's config | None |
 | Plan usage, Claude Code | The endpoint Claude Code's `/usage` reads, with the instance's OAuth token | `api.anthropic.com` only. Can be turned off |
 
-Neither check sends a prompt, so **neither uses tokens**. Only [starting a session](#starting-the-5-hour-session) does. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
+Neither check sends a prompt, so **neither uses tokens**. Only [starting a session](#starting-the-5-hour-session) and the [assistant](#assistant) do. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
 
 - **When the login is checked:** when the list loads or refreshes (including when the window regains focus), every minute for running instances, and right after a session ends, since that is where `/login` and `/logout` happen.
 - **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes (looked at every minute while the window is visible), when a limit resets, after a session ends, on **Recheck**, and for all of them with the list's **Refresh** button. An answer of the server is reused for 15 seconds.
@@ -227,6 +244,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 - The app makes two network requests on its own. With both off in **Settings → Privacy**, it stays offline unless you check for updates yourself.
 - **Check for updates** asks `api.github.com` for the latest release. It sends no login, and nothing about your instances. Downloads come from GitHub too.
 - **Check plan usage** reads the OAuth token from a Claude Code instance's `.credentials.json`, sends it **only** to `api.anthropic.com`, and never logs it.
+- The [assistant](#assistant) has Claude Code send your questions to Anthropic, with the login of the instance you pick. Only when you ask something.
 - **Start sessions automatically**, off by default, has Claude Code send your message to Anthropic with the instance's own login. It needs **Check plan usage**.
 - Both settings are enforced in the app's main process: with plan usage off, no token is read and nothing is sent.
 - App preferences are stored in Electron's user data folder. So are the last plan usage numbers of each instance, with the account they belong to (never a token). Turning off **Check plan usage** deletes them.

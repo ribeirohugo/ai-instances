@@ -33,7 +33,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
 }
 
 /** The settings of `input` with a valid value. */
-function pickValid(input: Record<string, unknown>): Partial<AppSettings> {
+export function pickValid(input: Record<string, unknown>): Partial<AppSettings> {
   return Object.fromEntries(KEYS.filter((k) => Object.hasOwn(input, k) && VALID[k](input[k])).map((k) => [k, input[k]]))
 }
 
