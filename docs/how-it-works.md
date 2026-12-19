@@ -161,6 +161,8 @@ The app reimplements nothing. Each feature maps to a CLI call or a command of th
 | List | `ai-instances ls -a --size --json` (originals, instances and removed ones, in one run) |
 | Create / clone | `create <name> [--copy-config \| --from <x>] [--no-badge] [--no-share]`, `clone` |
 | Shared instructions | `share <name>`, `unshare <name>` |
+| Compare and copy | `sync <from> <to> --json`, `sync <from> <to> <item>...` |
+| Health | `doctor --json`. Its fixes are checked against a fixed list: `create <name> --force`, `share`, `prune --yes`, `run` |
 | Rename / delete | `rename <old> <new>`, `rm <name>... [--purge --yes]` |
 | Restore / prune | `create <name>` (reuses the kept folder), `prune --yes` |
 | Shell lines | `env <name> --shell <powershell\|cmd\|sh>` |
@@ -168,5 +170,5 @@ The app reimplements nothing. Each feature maps to a CLI call or a command of th
 | Login | `claude auth status --json`, `codex login status`, or `ai-instances inspect` for Copilot, which has no such command |
 | Plan usage | Claude Code only: the endpoint `/usage` reads, with the instance's OAuth token |
 | Actions | The AI's command with arguments from a fixed allowlist, and the instance's config folder |
-| Config editors | Reads and writes the files in the config folder directly |
+| Config editors | Reads and writes the files in the config folder directly. A save is refused when the file changed since it was read, and replaces the file in one step |
 | Install the CLI | `self status --json` and `self install --json` with the bundled copy |

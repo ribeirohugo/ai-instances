@@ -79,8 +79,9 @@ export function readProposal(j: Record<string, unknown>, ctx: ProposalContext): 
 function readSettings(set: unknown, { settings, isDir }: ProposalContext): Proposal | null {
   if (typeof set !== 'object' || set === null || Array.isArray(set)) return null
   const input = set as Record<string, unknown>
-  const { cliPath, ...valid } = pickValid(input)
-  if (cliPath !== undefined || Object.keys(valid).length !== Object.keys(input).length) return null
+  const { cliPath, instanceFolders, folderRules, ...valid } = pickValid(input)
+  if (cliPath !== undefined || instanceFolders !== undefined || folderRules !== undefined) return null
+  if (Object.keys(valid).length !== Object.keys(input).length) return null
   if (valid.defaultCwd && !isDir(valid.defaultCwd)) return null
   const changes = Object.entries(valid).filter(([k, v]) => settings[k as keyof AppSettings] !== v)
   return changes.length > 0 ? { kind: 'settings', set: Object.fromEntries(changes) } : null
@@ -91,6 +92,7 @@ function readPage(j: Record<string, unknown>, isActive: (v: unknown) => v is str
     case 'instances':
     case 'removed':
     case 'sessions':
+    case 'health':
       return { kind: 'open', page: j.page }
     case 'settings': {
       const tab = SETTINGS_TABS.find((t) => t === j.tab)

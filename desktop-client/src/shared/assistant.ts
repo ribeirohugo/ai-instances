@@ -46,12 +46,14 @@ export const MAX_QUESTION = 4000
 /**
  * Settings the assistant may propose to change. Not `cliPath`: it is a program
  * the app runs, so only the user sets it (the same reason it is never imported).
+ * Not the folders of instances and the folder rules either: they hold paths,
+ * which are not sent to it.
  */
-export type AssistantSetting = Exclude<keyof AppSettings, 'cliPath'>
+export type AssistantSetting = Exclude<keyof AppSettings, 'cliPath' | 'instanceFolders' | 'folderRules'>
 
 export type Proposal =
   | { kind: 'settings'; set: Partial<Pick<AppSettings, AssistantSetting>> }
-  | { kind: 'open'; page: 'instances' | 'removed' | 'sessions' }
+  | { kind: 'open'; page: 'instances' | 'removed' | 'sessions' | 'health' }
   | { kind: 'open'; page: 'settings'; tab?: SettingsTab }
   | { kind: 'open'; page: 'instance'; name: string; tab?: string }
   /** `from`: copy the setup of the original or of an instance; without it, start empty. */
@@ -64,11 +66,11 @@ export type Proposal =
   /** One of src/shared/actions.ts. */
   | { kind: 'action'; name: string; action: string }
 
-export const SETTINGS_TABS = ['appearance', 'terminal', 'command-line', 'claude-session', 'updates', 'privacy', 'backup', 'about'] as const
+export const SETTINGS_TABS = ['appearance', 'terminal', 'projects', 'tray', 'command-line', 'claude-session', 'updates', 'privacy', 'backup', 'about'] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** Tabs of an instance's page, next to one for each of its config files. */
-export const INSTANCE_TABS = ['overview', 'actions', 'sessions', 'shell', 'inspect'] as const
+export const INSTANCE_TABS = ['overview', 'actions', 'sessions', 'compare', 'shell', 'inspect'] as const
 
 export interface AssistantMessage {
   role: 'user' | 'assistant'

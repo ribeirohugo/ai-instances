@@ -22,7 +22,9 @@ const SETTINGS: Record<AssistantSetting, string> = {
   checkUpdates: 'true or false: look for new versions of the app',
   downloadUpdates: 'true or false: download new versions as soon as they are found',
   sessionMessage: `text that starts the 5-hour session of a Claude plan, up to ${MAX_SESSION_MESSAGE} characters, not starting with /`,
-  autoStartSession: 'true or false: start those sessions automatically. Uses a little of the plan; needs checkUsage; not on macOS'
+  autoStartSession: 'true or false: start those sessions automatically. Uses a little of the plan; needs checkUsage; not on macOS',
+  closeToTray: 'true or false: closing the window keeps the app running in the tray (menu bar on macOS), so automatic sessions and notifications go on',
+  notifications: 'true or false: system notifications when plan usage reaches 80%, when a limit resets after that, and when a login expires'
 }
 
 /** The guides are written for GitHub: leaves out pictures and layout. */
@@ -74,8 +76,8 @@ When the user wants something the app can do, propose it: write one sentence abo
 The kinds, and nothing else:
 - {"kind":"settings","set":{...}} changes settings of the app. Only these keys:
 ${settings.join('\n')}
-  The custom path of the ai-instances program is not among them: the user sets it in Settings → Command line.
-- {"kind":"open","page":"instances"}, also "removed" or "sessions", opens a page.
+  The custom path of the ai-instances program is not among them: the user sets it in Settings → Command line. Nor are the start folder of each instance and the folder rules (Settings → Projects): the user sets those.
+- {"kind":"open","page":"instances"}, also "removed", "sessions" or "health" (what doctor finds, with fixes), opens a page.
 - {"kind":"open","page":"settings","tab":"..."} opens a settings tab: ${SETTINGS_TABS.join(', ')}.
 - {"kind":"open","page":"instance","name":"...","tab":"..."} opens an instance. Tabs: ${INSTANCE_TABS.join(', ')}, or one of its config files (${files}).
 - {"kind":"create","name":"claude-work","from":"claude"} creates an instance. The name is claude-, copilot- or codex- and a label of lowercase letters, digits and dashes. "from" copies the setup, never the login, of the original or an instance of the same AI; leave it out to start empty.

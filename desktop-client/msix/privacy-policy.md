@@ -1,6 +1,6 @@
 # Privacy policy of AI Instances
 
-Last updated: December 18, 2026
+Last updated: December 19, 2026
 
 This policy is about the AI Instances desktop app installed from the Microsoft
 Store. The app is made by Hugo Ribeiro, and its
@@ -25,9 +25,10 @@ None of this is sent to us.
 
 ## What the app keeps
 
-- Your preferences, and the last plan usage numbers with the account they
-  belong to, in the app's own data folder. Windows deletes them when you
-  uninstall the app.
+- Your preferences, the folders you recently opened instances in, and the last
+  plan usage numbers with the account they belong to, in the app's own data
+  folder. Windows deletes them when you uninstall the app. You can clear the
+  recent folders in Settings → Projects.
 - The instances you create, in the `.ai-instances` folder of your user folder,
   and their commands in `.local\bin`. These stay when you uninstall the app, so
   that you don't lose logins and history. To delete them, remove your instances
@@ -37,7 +38,7 @@ None of this is sent to us.
 
 | When | What | To |
 |---|---|---|
-| **Check plan usage** is on (you can turn it off in Settings → Privacy) | The login token of each Claude Code instance that is logged in, to read its plan usage | Anthropic (`api.anthropic.com`) |
+| **Check plan usage** is on (you can turn it off in Settings → Privacy) | The login token of each Claude Code instance that is logged in, to read its plan usage. Also while the app runs in the tray | Anthropic (`api.anthropic.com`) |
 | You ask the assistant something | Your messages; the app's settings and versions; the name, login state, plan, last use, size and plan usage of each instance. Not your emails, organizations, logins, files or conversations | Anthropic, through your own Claude Code |
 | You start a 5-hour session, or turn on starting them automatically (off by default) | A short message, which you can change in Settings | Anthropic, through your own Claude Code |
 

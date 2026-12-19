@@ -67,6 +67,8 @@ No. They show up in `ls` and in the app, but can't be removed or renamed. The on
 
 Instructions, settings, skills and the like, per AI: see the [table](how-it-works.md#the-three-ais). **Never** logins or history. Copilot's `mcp-config.json` is left out because it often holds tokens. Codex keeps its MCP servers in `config.toml`, so they are copied with it: check it if you wrote tokens there.
 
+To copy some of it later, or from one instance to another, use [`ai-instances sync`](cli-reference.md#sync) or the **Compare** tab of the app.
+
 </details>
 
 <details>

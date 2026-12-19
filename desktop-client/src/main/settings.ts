@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { LANGUAGE_IDS } from '../shared/languages'
+import { isTarget } from '../shared/names'
 import { isSessionMessage } from '../shared/planSession'
 import { DEFAULT_SETTINGS, type AppSettings } from '../shared/types'
 
@@ -13,6 +14,23 @@ const isOneOf =
   (...values: string[]) =>
   (v: unknown): boolean =>
     typeof v === 'string' && values.includes(v)
+
+const MAX_RULES = 200
+const MAX_PATH = 1000
+const isPath = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= MAX_PATH
+
+/** Instance name -> folder. Names of instances that no longer exist are fine: they are just not used. */
+function isInstanceFolders(v: unknown): boolean {
+  return isObject(v) && Object.keys(v).length <= MAX_RULES && Object.entries(v).every(([k, f]) => isTarget(k) && isPath(f))
+}
+
+function isFolderRules(v: unknown): boolean {
+  return (
+    Array.isArray(v) &&
+    v.length <= MAX_RULES &&
+    v.every((r) => isObject(r) && Object.keys(r).length === 2 && typeof r.pattern === 'string' && r.pattern.length <= MAX_PATH && typeof r.instance === 'string' && isTarget(r.instance))
+  )
+}
 
 /** Every setting, and which values it takes. */
 const VALID: Record<keyof AppSettings, (v: unknown) => boolean> = {
@@ -26,7 +44,11 @@ const VALID: Record<keyof AppSettings, (v: unknown) => boolean> = {
   checkUpdates: isBoolean,
   downloadUpdates: isBoolean,
   sessionMessage: isSessionMessage,
-  autoStartSession: isBoolean
+  autoStartSession: isBoolean,
+  instanceFolders: isInstanceFolders,
+  folderRules: isFolderRules,
+  closeToTray: isBoolean,
+  notifications: isBoolean
 }
 const KEYS = Object.keys(VALID) as (keyof AppSettings)[]
 
@@ -109,6 +131,11 @@ export function readSettingsFile(text: string, isDir: (path: string) => boolean)
   if (patch.defaultCwd && !isDir(patch.defaultCwd)) {
     skipped.push(`the start folder (${patch.defaultCwd} does not exist on this computer)`)
     delete patch.defaultCwd
+  }
+  if (patch.instanceFolders) {
+    const missing = Object.entries(patch.instanceFolders).filter(([, f]) => !isDir(f))
+    for (const [name, f] of missing) skipped.push(`the start folder of ${name} (${f} does not exist on this computer)`)
+    patch.instanceFolders = Object.fromEntries(Object.entries(patch.instanceFolders).filter(([, f]) => isDir(f)))
   }
   if (Object.keys(patch).length === 0 && skipped.length === 0) throw new Error('This settings file has no settings')
   return { patch, skipped }

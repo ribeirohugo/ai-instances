@@ -598,6 +598,9 @@ func TestDoctorShare(t *testing.T) {
 	}
 	s.write(filepath.Join(s.home, ".claude", "CLAUDE.md"), "be brief")
 	contains(t, s.doctor().find(t, "info", "Not loading your ~/.claude/CLAUDE.md: claude-work"), "ai-instances share claude-work")
+	if got := s.doctor().byID(t, "share").FixArgs; strings.Join(got, " ") != "share claude-work" {
+		t.Fatalf("fixArgs = %q", got)
+	}
 	s.cli("share", "claude-work").ok(t)
 	for _, c := range s.doctor().Checks {
 		if strings.Contains(c.Title, "Not loading") {
@@ -918,12 +921,16 @@ func TestSelfInstallWarnsWhenNotOnPath(t *testing.T) {
 // ---- doctor ------------------------------------------------------------------------------
 
 type doctorReport struct {
-	OK     bool `json:"ok"`
-	Checks []struct {
-		Status string `json:"status"`
-		Title  string `json:"title"`
-		Fix    string `json:"fix"`
-	} `json:"checks"`
+	OK     bool          `json:"ok"`
+	Checks []doctorCheck `json:"checks"`
+}
+
+type doctorCheck struct {
+	Status  string   `json:"status"`
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Fix     string   `json:"fix"`
+	FixArgs []string `json:"fixArgs"`
 }
 
 func (s *sandbox) doctor() doctorReport {
@@ -936,7 +943,24 @@ func (s *sandbox) doctor() doctorReport {
 	if rep.OK != (r.code == 0) {
 		s.t.Fatalf("doctor: ok=%v but exit code %d", rep.OK, r.code)
 	}
+	for _, c := range rep.Checks {
+		if c.ID == "" {
+			s.t.Fatalf("doctor: check without an id: %+v", c)
+		}
+	}
 	return rep
+}
+
+// byID returns the first check with id, or fails.
+func (r doctorReport) byID(t *testing.T, id string) doctorCheck {
+	t.Helper()
+	for _, c := range r.Checks {
+		if c.ID == id {
+			return c
+		}
+	}
+	t.Fatalf("no check %q in %+v", id, r.Checks)
+	return doctorCheck{}
 }
 
 // find returns the first check of a status whose title contains text, or fails.
@@ -995,6 +1019,9 @@ func TestDoctorSameAccount(t *testing.T) {
 	}
 	got := rep.find(t, "warn", "same account")
 	contains(t, got, "claude-personal and claude-work")
+	if got := rep.byID(t, "same-account").FixArgs; strings.Join(got, " ") != "run claude-work" {
+		t.Fatalf("fixArgs = %q", got)
+	}
 }
 
 func TestDoctorMisdirectedLauncher(t *testing.T) {
@@ -1004,6 +1031,11 @@ func TestDoctorMisdirectedLauncher(t *testing.T) {
 	rep := s.doctor()
 	contains(t, rep.find(t, "warn", "does not use the config folder"), "create claude-work --force")
 	rep.find(t, "warn", "config folder of 'claude-work' is missing")
+	for _, id := range []string{"launcher", "config-missing"} {
+		if got := rep.byID(t, id).FixArgs; strings.Join(got, " ") != "create claude-work --force" {
+			t.Fatalf("%s: fixArgs = %q", id, got)
+		}
+	}
 
 	s.cli("create", "claude-work", "--force").ok(t)
 	if rep := s.doctor(); rep.count("warn") != 0 {
@@ -1021,6 +1053,12 @@ func TestDoctorShellAndRemoved(t *testing.T) {
 	rep := s.doctor()
 	rep.find(t, "info", "plain 'claude' uses instance 'claude-work'")
 	contains(t, rep.find(t, "info", "kept by 'rm': claude-old"), "prune")
+	if got := rep.byID(t, "removed").FixArgs; strings.Join(got, " ") != "prune --yes" {
+		t.Fatalf("fixArgs = %q", got)
+	}
+	if got := rep.byID(t, "shell").FixArgs; got != nil {
+		t.Fatalf("shell: fixArgs = %q", got)
+	}
 }
 
 // ---- completion ----------------------------------------------------------------------------
@@ -1568,4 +1606,140 @@ func TestHiNames(t *testing.T) {
 	contains(t, s.cli("hi", "claude-nope").fails(t).err, "no instance named")
 	contains(t, s.cli("hi", "claude", "-m", "/usage").fails(t).err, "cannot start with '/'")
 	contains(t, s.cli("hi", "claude", "-m", " ").fails(t).err, "empty")
+}
+
+// ---- sync ------------------------------------------------------------------------------------
+
+type syncReport struct {
+	From  string `json:"from"`
+	To    string `json:"to"`
+	Items []struct {
+		Path  string `json:"path"`
+		State string `json:"state"`
+	} `json:"items"`
+}
+
+func (s *sandbox) syncPlan(from, to string) map[string]string {
+	s.t.Helper()
+	r := s.cli("sync", from, to, "--json").ok(s.t)
+	var rep syncReport
+	if err := json.Unmarshal([]byte(r.out), &rep); err != nil {
+		s.t.Fatalf("sync --json: %v\n%s", err, r.out)
+	}
+	out := map[string]string{}
+	for _, i := range rep.Items {
+		out[i.Path] = i.State
+	}
+	return out
+}
+
+func TestSyncComparesAndCopies(t *testing.T) {
+	s := newSandbox(t)
+	s.cli("create", "claude-work", "--no-share").ok(t)
+	s.cli("create", "claude-home", "--no-share").ok(t)
+	w, h := filepath.Join(s.idir, "claude-work"), filepath.Join(s.idir, "claude-home")
+	s.write(filepath.Join(w, "skills", "review", "SKILL.md"), "review")
+	s.write(filepath.Join(w, "agents", "a.md"), "agent a")
+	s.write(filepath.Join(h, "agents", "a.md"), "agent a, older")
+	s.write(filepath.Join(h, "agents", "mine.md"), "only at home")
+	s.write(filepath.Join(w, ".credentials.json"), "secret")
+	s.write(filepath.Join(w, "history.jsonl"), "history")
+
+	// Each has its own badge: their settings are still the same.
+	got := s.syncPlan("claude-work", "claude-home")
+	want := map[string]string{"settings.json": "same", "skills/review": "missing", "agents/a.md": "different", "agents/mine.md": "extra"}
+	if len(got) != len(want) {
+		t.Fatalf("plan = %v, want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Fatalf("plan = %v, want %v", got, want)
+		}
+	}
+	out := s.cli("sync", "claude-work", "claude-home").ok(t).out
+	contains(t, out, "missing    skills/review")
+	contains(t, out, "ai-instances sync claude-work claude-home agents/a.md skills/review")
+
+	contains(t, s.cli("sync", "claude-work", "claude-home", "skills/review").ok(t).out, "Copied from claude-work to claude-home: skills/review")
+	if s.read(filepath.Join(h, "skills", "review", "SKILL.md")) != "review" {
+		t.Fatal("skill not copied")
+	}
+	if s.read(filepath.Join(h, "agents", "a.md")) != "agent a, older" {
+		t.Fatal("copied what was not asked for")
+	}
+
+	s.cli("sync", "claude-work", "claude-home", "--all").ok(t)
+	if s.read(filepath.Join(h, "agents", "a.md")) != "agent a" {
+		t.Fatal("--all did not copy agents/a.md")
+	}
+	mustExist(t, filepath.Join(h, "agents", "mine.md")) // extra: left alone
+	mustNotExist(t, filepath.Join(h, ".credentials.json"))
+	mustNotExist(t, filepath.Join(h, "history.jsonl"))
+	contains(t, s.cli("sync", "claude-work", "claude-home", "--all").ok(t).out, "Nothing to copy")
+
+	// A copied folder replaces the old one, it does not merge into it.
+	s.write(filepath.Join(h, "skills", "review", "old.md"), "old")
+	s.write(filepath.Join(w, "skills", "review", "SKILL.md"), "review v2")
+	s.cli("sync", "claude-work", "claude-home", "skills/review").ok(t)
+	mustNotExist(t, filepath.Join(h, "skills", "review", "old.md"))
+}
+
+func TestSyncKeepsBadgeAndShare(t *testing.T) {
+	s := newSandbox(t)
+	s.cli("create", "claude-work").ok(t)
+	s.cli("create", "claude-home", "--no-share").ok(t)
+	w, h := filepath.Join(s.idir, "claude-work"), filepath.Join(s.idir, "claude-home")
+	s.write(filepath.Join(w, "settings.json"), "{\n  \"statusLine\": { \"type\": \"command\", \"command\": \"echo claude-work\" },\n  \"model\": \"opus\"\n}\n")
+	s.write(filepath.Join(w, "CLAUDE.md"), "@~/.claude/CLAUDE.md\n\n# Rules\n")
+
+	s.cli("sync", "claude-work", "claude-home", "--all").ok(t)
+	settings := s.read(filepath.Join(h, "settings.json"))
+	contains(t, settings, `"model": "opus"`)
+	contains(t, settings, `"echo claude-home"`)
+	notContains(t, settings, `"echo claude-work"`)
+	// claude-home did not load the original's instructions, and still does not.
+	if got := s.read(filepath.Join(h, "CLAUDE.md")); got != "# Rules\n" {
+		t.Fatalf("CLAUDE.md = %q", got)
+	}
+	if got := s.syncPlan("claude-work", "claude-home"); got["CLAUDE.md"] != "same" || got["settings.json"] != "same" {
+		t.Fatalf("plan after sync = %v", got)
+	}
+
+	// From the original, into an instance that loads it: CLAUDE.md is left out.
+	s.write(filepath.Join(s.home, ".claude", "CLAUDE.md"), "be brief")
+	if _, ok := s.syncPlan("claude", "claude-work")["CLAUDE.md"]; ok {
+		t.Fatal("offers to copy the CLAUDE.md that claude-work loads already")
+	}
+	contains(t, s.syncPlan("claude", "claude-home")["CLAUDE.md"], "different")
+}
+
+func TestSyncRefuses(t *testing.T) {
+	s := newSandbox(t)
+	s.write(filepath.Join(s.home, ".claude", "CLAUDE.md"), "be brief")
+	s.cli("create", "claude-work").ok(t)
+	s.cli("create", "copilot-work").ok(t)
+	contains(t, s.cli("sync", "claude-work", "claude").fails(t).err, "your original")
+	contains(t, s.cli("sync", "claude-work", "copilot-work").fails(t).err, "same AI")
+	contains(t, s.cli("sync", "claude-work", "claude-work").fails(t).err, "both the source and the target")
+	contains(t, s.cli("sync", "claude-work", "claude-nope").fails(t).err, "no instance named")
+	contains(t, s.cli("sync", "claude", "claude-work", ".credentials.json").fails(t).err, "not something sync can copy")
+	contains(t, s.cli("sync", "claude", "claude-work", "../x").fails(t).err, "not something sync can copy")
+	contains(t, s.cli("sync", "claude", "claude-work", "skills/a", "--all").fails(t).err, "not both")
+	s.cli("sync", "claude-work").fails(t)
+}
+
+func TestSyncDoesNotWriteThroughLinks(t *testing.T) {
+	s := newSandbox(t)
+	s.cli("create", "claude-work").ok(t)
+	shared := filepath.Join(s.home, ".claude", "skills")
+	s.write(filepath.Join(shared, "kept", "SKILL.md"), "the original's")
+	if err := os.Symlink(shared, filepath.Join(s.idir, "claude-work", "skills")); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	s.cli("create", "claude-src").ok(t)
+	s.write(filepath.Join(s.idir, "claude-src", "skills", "kept", "SKILL.md"), "other")
+	contains(t, s.cli("sync", "claude-src", "claude-work", "skills/kept").fails(t).err, "sync does not write there")
+	if s.read(filepath.Join(shared, "kept", "SKILL.md")) != "the original's" {
+		t.Fatal("sync wrote into the original's skills")
+	}
 }

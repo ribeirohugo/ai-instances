@@ -27,6 +27,8 @@ What differs between AIs is in a few places:
 | The assistant: its arguments and the changes it may suggest | `src/shared/assistant.ts` |
 | What the assistant is told (with the guides in `../docs`, built in), and the check of what it suggests | `src/main/assistantPrompt.ts`, `src/main/assistantProposals.ts` |
 | Telling which AI a process is | `src/main/processes.ts` |
+| The doctor fixes the app agrees to run | `src/main/health.ts` |
+| Folder rules and start folders | `src/shared/projects.ts` |
 
 The texts of the UI are in English in the code, inside `t()` (see
 `src/renderer/src/i18n.ts`), and their translations in
@@ -114,6 +116,12 @@ src/
     processes.ts   running-status detection
     terminal.ts    opens an instance in a terminal window
     settings.ts    app preferences (stored in Electron's userData folder), export and import
+    recentFolders.ts folders instances were opened in
+    configFiles.ts reads and saves config files, without losing a change made elsewhere
+    health.ts      reads `doctor --json` and `sync --json`
+    monitor.ts     watches logins and usage in the background
+    alerts.ts      decides when to notify
+    tray.ts        the tray icon and its menu
     updater.ts     finds new versions, and tracks their download and installation
     installer.ts   downloads and installs them (electron-updater)
     index.ts       window and IPC handlers

@@ -1,6 +1,8 @@
+import FolderSpecialOutlined from '@mui/icons-material/FolderSpecialOutlined'
 import ImportExportRounded from '@mui/icons-material/ImportExportRounded'
 import InfoOutlined from '@mui/icons-material/InfoOutlined'
 import LockOutlined from '@mui/icons-material/LockOutlined'
+import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined'
 import PaletteOutlined from '@mui/icons-material/PaletteOutlined'
 import SystemUpdateAltRounded from '@mui/icons-material/SystemUpdateAltRounded'
 import TerminalRounded from '@mui/icons-material/TerminalRounded'
@@ -19,12 +21,16 @@ import { BackupTab } from './settings/BackupTab'
 import { ClaudeSessionTab } from './settings/ClaudeSessionTab'
 import { CommandLineTab } from './settings/CommandLineTab'
 import { PrivacyTab } from './settings/PrivacyTab'
+import { ProjectsTab } from './settings/ProjectsTab'
 import { TerminalTab } from './settings/TerminalTab'
+import { TrayTab } from './settings/TrayTab'
 import { UpdatesTab } from './settings/UpdatesTab'
 
 const TABS: Record<SettingsTab, { icon: ReactElement; content: ReactElement }> = {
   appearance: {  icon: <PaletteOutlined fontSize="small" />, content: <AppearanceTab /> },
   terminal: {  icon: <WebAssetOutlined fontSize="small" />, content: <TerminalTab /> },
+  projects: {  icon: <FolderSpecialOutlined fontSize="small" />, content: <ProjectsTab /> },
+  tray: {  icon: <NotificationsNoneOutlined fontSize="small" />, content: <TrayTab /> },
   'command-line': {  icon: <TerminalRounded fontSize="small" />, content: <CommandLineTab /> },
   'claude-session': {  icon: <TimerOutlined fontSize="small" />, content: <ClaudeSessionTab /> },
   updates: {  icon: <SystemUpdateAltRounded fontSize="small" />, content: <UpdatesTab /> },

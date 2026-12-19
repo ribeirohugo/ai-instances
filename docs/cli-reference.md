@@ -13,6 +13,7 @@ ai-instances rm <name>... | --all [--purge] [--yes]
 ai-instances prune [--yes]
 ai-instances share <name>... | --all
 ai-instances unshare <name>... | --all
+ai-instances sync <from> <to> [<item>... | --all] [--json]
 ai-instances env [<name>] [--unset] [--shell sh|powershell|cmd]
 ai-instances sessions [ls] [<name>] [-a] [-s <text>] [-p <folder> | --here] [-n <count>] [--json]
 ai-instances sessions show <name> <id> [--tools] [--thinking] [--full] [--json]
@@ -25,7 +26,7 @@ ai-instances self status | install | uninstall
 ai-instances help | version
 ```
 
-**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`share`](#share--unshare) · [`env`](#env) · [`sessions`](#sessions) · [`hi`](#hi) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
+**Commands:** [`create`](#create) · [`clone`](#clone) · [`ls`](#ls) · [`run`](#run) · [`inspect`](#inspect) · [`rename`](#rename) · [`rm`](#rm) · [`prune`](#prune) · [`share`](#share--unshare) · [`sync`](#sync) · [`env`](#env) · [`sessions`](#sessions) · [`hi`](#hi) · [`doctor`](#doctor) · [`completion`](#completion) · [`self`](#self) · [`version`](#version)
 **Also:** [Aliases](#aliases) · [Names](#names) · [Originals](#originals) · [Environment variables](#environment-variables) · [JSON output](#json-output)
 
 ---
@@ -178,6 +179,36 @@ With `CLAUDE_CONFIG_DIR` set, Claude Code no longer reads your `~/.claude/CLAUDE
 
 New Claude Code instances share by default. `inspect` and `doctor` say which instances don't share. Copilot and Codex can't load another file from theirs: use `--copy-config` for them.
 
+### `sync`
+
+```sh
+ai-instances sync claude claude-work                              # compare, change nothing
+ai-instances sync claude claude-work settings.json skills/review  # copy these
+ai-instances sync claude-work claude-home --all                   # copy everything that differs
+```
+
+Compares the setup of two instances of the same AI, and copies parts of it from `<from>` to `<to>`. It works with the same files as `--copy-config` ([which ones](how-it-works.md#the-three-ais)), and with each skill, agent or command on its own:
+
+```
+claude -> claude-work (what sync can copy: CLAUDE.md, settings.json, keybindings.json, skills, agents, commands; never logins or history)
+
+  different  settings.json
+  missing    skills/review
+  extra      agents/triage.md
+
+Copy with: ai-instances sync claude claude-work settings.json skills/review
+       or: ai-instances sync claude claude-work --all
+```
+
+| State | Meaning |
+|---|---|
+| `different` | Both have it, and they differ |
+| `missing` | Only `<from>` has it. Copying adds it to `<to>` |
+| `extra` | Only `<to>` has it. `sync` leaves it alone |
+| `same` | Nothing to copy |
+
+Each item you copy **replaces** what `<to>` had; nothing is merged. `<to>` keeps its own name badge, and whether it loads your original's instructions. `<from>` can be your original, `<to>` never can. Logins, history and sessions are never copied. If a folder of `<to>` is a link to a place outside its config folder, `sync` refuses to write there.
+
 ### `env`
 
 Prints the shell line that makes the plain command of an AI use an instance, in the **current shell only**:
@@ -316,7 +347,7 @@ No problems, 1 warning(s).
 | This shell's config variables | INFO: a plain command uses an instance here (after `env`) |
 | Config folders kept by `rm` | INFO: restore with `create`, or delete with `prune` |
 
-It exits with `1` only when something stops instances from working (a **FAIL**). `--json` prints `{"ok": true, "checks": [{"status", "title", "detail", "fix"}]}`. Paste its output when you [open an issue](https://github.com/ribeirohugo/ai-instances/issues).
+It exits with `1` only when something stops instances from working (a **FAIL**). `--json` prints `{"ok": true, "checks": [{"status", "id", "title", "detail", "fix", "fixArgs"}]}`: `id` names the kind of check and stays the same between versions, and `fixArgs`, when there is one, holds the arguments of the `ai-instances` command that fixes it. Paste its output when you [open an issue](https://github.com/ribeirohugo/ai-instances/issues).
 
 ### `completion`
 
@@ -382,7 +413,7 @@ Your plain `claude`, `copilot` and `codex` appear under their own names:
 
 | Works | Refused |
 |---|---|
-| `ls`, `inspect copilot`, `run copilot`, `env copilot`, `clone copilot <new>`, `sessions copilot` | `rm copilot`, `rename copilot`, `create copilot` |
+| `ls`, `inspect copilot`, `run copilot`, `env copilot`, `clone copilot <new>`, `sessions copilot`, `sync copilot <name>` | `rm copilot`, `rename copilot`, `create copilot`, `sync <name> copilot` |
 
 ai-instances never writes to their folders, with one exception you have to ask for: `sessions rm copilot <id>` deletes those sessions.
 
@@ -404,7 +435,7 @@ Set **by launchers**, for the AI and your own scripts:
 
 ## JSON output
 
-`ls --json`, `inspect --json`, `sessions --json`, `sessions show --json`, `self status --json`, `self install --json` and `version --json` print stable JSON for scripts. The desktop app reads the same output.
+`ls --json`, `inspect --json`, `sessions --json`, `sessions show --json`, `sync --json`, `doctor --json`, `self status --json`, `self install --json` and `version --json` print stable JSON for scripts. The desktop app reads the same output.
 
 <details>
 <summary><b><code>inspect claude-work --json</code></b></summary>

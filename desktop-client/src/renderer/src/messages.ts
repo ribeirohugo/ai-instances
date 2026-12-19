@@ -50,6 +50,7 @@ export const MESSAGES: readonly string[] = [
   '{name} (not a valid value)',
   'the custom path of ai-instances (set it yourself)',
   'the start folder ({path} does not exist on this computer)',
+  'the start folder of {name} ({path} does not exist on this computer)',
   // terminal.ts
   'Windows Terminal (wt.exe) could not be started',
   'No terminal emulator found (tried x-terminal-emulator, gnome-terminal, konsole, xterm, ...)',

@@ -19,7 +19,11 @@ const CUSTOM: AppSettings = {
   checkUpdates: false,
   downloadUpdates: true,
   sessionMessage: 'good morning',
-  autoStartSession: true
+  autoStartSession: true,
+  instanceFolders: { 'claude-work': '/projects/work' },
+  folderRules: [{ pattern: '~/work/*', instance: 'claude-work' }],
+  closeToTray: true,
+  notifications: false
 }
 
 function file(settings: unknown, extra: Record<string, unknown> = {}): string {

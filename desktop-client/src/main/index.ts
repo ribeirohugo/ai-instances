@@ -2,6 +2,7 @@ import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, shell
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isOriginal, isSessionId, isTarget, isValidName, toolFor } from '../shared/names'
+import { otherInstanceFor, renameInSettings, startFolder } from '../shared/projects'
 import { TOOLS, type ToolId } from '../shared/tools'
 import type {
   AppSettings,
@@ -15,24 +16,34 @@ import type {
   SettingsImport,
   StartOptions,
   StartSessionResult,
-  SystemInfo
+  SystemInfo,
+  TrayLabels
 } from '../shared/types'
 import { checkLogin, checkUsage, usageOff } from './account'
 import { runAction } from './actions'
 import { Assistant } from './assistant'
 import { Cli, splitArgs, toolVersion } from './cli'
+import { readConfig, saveConfig } from './configFiles'
+import { checkFixArgs, isSyncItem } from './health'
 import { createInstaller } from './installer'
+import { Monitor } from './monitor'
 import { binDir, configDir, home, isMac, isStoreApp, isWindows, launcherPath } from './paths'
 import { AutoSessions, startPlanSession } from './planSession'
 import { getRunning, stopProcessWorker } from './processes'
+import { RecentFolders } from './recentFolders'
 import { exportSettings, readSettingsFile, SettingsStore } from './settings'
 import { hasWindowsTerminal, openTerminal } from './terminal'
+import { AppTray } from './tray'
 import { Updater } from './updater'
+import trayIcon from '../../build/icon.png?asset'
 
 const HEADER_HEIGHT = 48
 
 let win: BrowserWindow | null = null
+/** The app is quitting: the window really closes, even with the tray on. */
+let quitting = false
 const settings = new SettingsStore(join(app.getPath('userData'), 'settings.json'))
+const recentFolders = new RecentFolders(join(app.getPath('userData'), 'recent-folders.json'))
 
 // The ai-instances program ships with the app (see electron-builder.yml).
 // In development it is the one 'npm run build:core' puts in core-bin/.
@@ -62,7 +73,68 @@ let knownNames: string[] = []
 let activeNames: string[] = []
 
 /** Checked here, not only in the UI: with the setting off, no token is read and nothing is sent. */
-const readUsage = async (name: string): Promise<PlanUsage> => (settings.get().checkUsage ? checkUsage(name) : usageOff())
+const readUsage = async (name: string): Promise<PlanUsage> => {
+  if (!settings.get().checkUsage) return usageOff()
+  const u = await checkUsage(name)
+  monitor.observeUsage(name, u)
+  return u
+}
+
+/** Shows the window, or opens it again, and with a name that instance's page. */
+function showWindow(name?: string, channel: 'app:showInstance' | 'app:openInstance' = 'app:showInstance'): void {
+  if (!win || win.isDestroyed()) createWindow()
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  if (name && isTarget(name)) {
+    if (win.webContents.isLoading()) win.webContents.once('did-finish-load', () => win?.webContents.send(channel, name))
+    else win.webContents.send(channel, name)
+  }
+}
+
+/** Opens an instance from the tray. When the folder rules link its folder to another one, or it fails, the window takes over. */
+async function openFromTray(name: string): Promise<void> {
+  const s = settings.get()
+  const rules = s.folderRules.filter((r) => activeNames.includes(r.instance))
+  if (otherInstanceFor(startFolder(name, s, home), name, rules, home, process.platform)) return showWindow(name, 'app:openInstance')
+  await startInstance(name).catch(() => showWindow(name, 'app:openInstance'))
+}
+
+const tray = new AppTray({
+  iconPath: trayIcon,
+  names: () => activeNames,
+  usage: (name) => monitor.usage(name),
+  show: () => showWindow(),
+  open: (name) => void openFromTray(name),
+  quit: () => {
+    quitting = true
+    app.quit()
+  }
+})
+
+const monitor = new Monitor({
+  settings: () => settings.get(),
+  names: () => activeNames,
+  refreshNames: async () => {
+    const list = await cli.list()
+    setNames(list.filter((i) => !i.removed && !i.main).map((i) => i.name), list.filter((i) => !i.removed).map((i) => i.name))
+  },
+  checkLogin: (name) => checkLogin(cli, name),
+  readUsage,
+  online: () => net.isOnline(),
+  onAlert: (alert) => {
+    if (win && !win.isDestroyed()) win.webContents.send('app:alert', alert)
+  },
+  onUsage: () => tray.update()
+})
+
+function setNames(known: string[], active: string[]): void {
+  knownNames = known
+  activeNames = active
+  monitor.keep(active)
+  tray.update()
+}
 
 const startSession = (name: string, force: boolean): Promise<StartSessionResult> =>
   startPlanSession(cli, name, { force, message: settings.get().sessionMessage, readUsage })
@@ -164,6 +236,10 @@ function applySettings(patch: Partial<AppSettings>): AppSettings {
   // Just turned on: check now, not in a few hours.
   if ((next.checkUpdates && !before.checkUpdates) || (next.downloadUpdates && !before.downloadUpdates)) updater.start()
   if ((next.autoStartSession && !before.autoStartSession) || (next.checkUsage && !before.checkUsage)) autoSessions.reset()
+  if (next.closeToTray !== before.closeToTray) tray.set(next.closeToTray)
+  if (!next.checkUsage && before.checkUsage) monitor.clearUsage()
+  // Just turned on: fill the tray now, not in a minute.
+  if ((next.closeToTray && !before.closeToTray) || (next.notifications && !before.notifications)) void monitor.tick()
   return next
 }
 
@@ -173,7 +249,8 @@ const MAX_SETTINGS_BYTES = 1024 * 1024
 
 async function startInstance(name: string, options: StartOptions = {}): Promise<void> {
   const s = settings.get()
-  const cwd = [options.cwd, s.defaultCwd, home].find((d): d is string => !!d && isDir(d)) ?? home
+  const cwd = [options.cwd, s.instanceFolders[name], s.defaultCwd, home].find((d): d is string => !!d && isDir(d)) ?? home
+  if (cwd !== home) recentFolders.add(cwd, name)
   await openTerminal({
     name,
     title: name,
@@ -192,8 +269,7 @@ function registerIpc(): void {
 
   ipcMain.handle('instances:list', async () => {
     const list = await cli.list()
-    knownNames = list.filter((i) => !i.removed && !i.main).map((i) => i.name)
-    activeNames = list.filter((i) => !i.removed).map((i) => i.name)
+    setNames(list.filter((i) => !i.removed && !i.main).map((i) => i.name), list.filter((i) => !i.removed).map((i) => i.name))
     // The first list comes right after the app opens: do not wait for the timer.
     void autoSessions.tick()
     return list
@@ -210,6 +286,7 @@ function registerIpc(): void {
       while (next < valid.length) {
         const n = valid[next++]
         result[n] = await checkLogin(cli, n)
+        monitor.observeLogin(n, result[n])
       }
     }
     await Promise.all(Array.from({ length: Math.min(3, valid.length) }, worker))
@@ -233,9 +310,17 @@ function registerIpc(): void {
     cli.mutate(['clone', assertTarget(source), assertName(name)])
   )
 
-  ipcMain.handle('instances:rename', (_e, oldName: string, newName: string) =>
-    cli.mutate(['rename', assertName(oldName), assertName(newName)])
-  )
+  ipcMain.handle('instances:rename', async (_e, oldName: string, newName: string) => {
+    const from = assertName(oldName)
+    const to = assertName(newName)
+    const run = await cli.mutate(['rename', from, to])
+    if (run.exitCode === 0) {
+      // Its start folder, folder rules and recent folders follow it.
+      applySettings(renameInSettings(settings.get(), from, to))
+      recentFolders.rename(from, to)
+    }
+    return run
+  })
 
   ipcMain.handle('instances:remove', (_e, names: string[], purge: boolean) => {
     // The app asks for confirmation itself, so the CLI must not prompt.
@@ -285,6 +370,7 @@ function registerIpc(): void {
     const args = { claude: `--resume ${sid}${fork === true ? ' --fork-session' : ''}`, copilot: `--resume=${sid}`, codex: `resume ${sid}` }[tool.id]
     if (typeof cwd !== 'string' || !isDir(cwd)) throw new Error(`The folder this session ran in no longer exists: ${String(cwd)}`)
     await openTerminal({ name: target, title: target, launcher: launcherPath(target), cwd, args, preference: settings.get().terminal })
+    recentFolders.add(cwd, target)
   })
 
   // The app asks for confirmation itself, so the CLI must not prompt.
@@ -335,17 +421,11 @@ function registerIpc(): void {
     return cli.mutate(args)
   })
 
-  ipcMain.handle('config:read', (_e, name: string, file: string) => {
-    const path = configFile(name, file)
-    const exists = existsSync(path)
-    return { path, exists, text: exists ? readFileSync(path, 'utf8') : '' }
-  })
+  ipcMain.handle('config:read', (_e, name: string, file: string) => readConfig(configFile(name, file)))
 
-  ipcMain.handle('config:write', (_e, name: string, file: string, text: string) => {
-    const path = configFile(name, file)
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, String(text), 'utf8')
-  })
+  ipcMain.handle('config:write', (_e, name: string, file: string, text: string, base: unknown) =>
+    saveConfig(configFile(name, file), String(text), typeof base === 'string' ? base : null)
+  )
 
   ipcMain.handle('shell:openPath', async (_e, path: string) => {
     const err = await shell.openPath(String(path))
@@ -408,6 +488,46 @@ function registerIpc(): void {
     const { patch, skipped } = readSettingsFile(readFileSync(path, 'utf8'), isDir)
     return { settings: applySettings(patch), skipped }
   })
+
+  ipcMain.handle('folders:recent', () => recentFolders.get())
+  ipcMain.handle('folders:clearRecent', () => recentFolders.clear())
+
+  ipcMain.handle('doctor:run', () => cli.doctor())
+
+  // Only fixes from a fixed list (see health.ts); the UI asks first.
+  ipcMain.handle('doctor:fix', async (_e, args: unknown) => {
+    const fix = checkFixArgs(args)
+    if (fix[0] !== 'run') return cli.mutate(fix)
+    try {
+      await startInstance(fix[1])
+      return cli.note(fix, `Opened ${fix[1]} in a new terminal window.\n`)
+    } catch (err) {
+      return cli.note(fix, '', `ai-instances: ${(err as Error).message}\n`, 1)
+    }
+  })
+
+  ipcMain.handle('sync:plan', (_e, from: string, to: string) => cli.syncPlan(assertTarget(from), assertName(to)))
+
+  ipcMain.handle('sync:copy', (_e, from: string, to: string, items: unknown) => {
+    const list = Array.isArray(items) ? items : []
+    if (list.length === 0 || !list.every(isSyncItem)) throw new Error('Nothing valid to copy')
+    return cli.mutate(['sync', assertTarget(from), assertName(to), ...list])
+  })
+
+  ipcMain.on('tray:labels', (_e, labels: TrayLabels) => {
+    if (labels && typeof labels === 'object') {
+      const text = (v: unknown, fallback: string): string => (typeof v === 'string' && v ? v.slice(0, 100) : fallback)
+      tray.setLabels({
+        show: text(labels.show, 'Show AI Instances'),
+        open: text(labels.open, 'Open in terminal'),
+        quit: text(labels.quit, 'Quit'),
+        tooltip: text(labels.tooltip, 'AI Instances'),
+        limits: Object.fromEntries(Object.entries(labels.limits ?? {}).filter(([, v]) => typeof v === 'string' && v))
+      })
+    }
+  })
+
+  ipcMain.on('window:show', (_e, name?: unknown) => showWindow(typeof name === 'string' ? name : undefined))
 
   ipcMain.handle('update:get', () => updater.get())
   ipcMain.handle('update:check', () => updater.check())
@@ -485,6 +605,15 @@ function createWindow(): void {
     })
   }
 
+  // With the tray on, closing only hides the window: the app, its automatic
+  // sessions and notifications go on.
+  win.on('close', (e) => {
+    if (tray.active && !quitting) {
+      e.preventDefault()
+      win?.hide()
+    }
+  })
+
   win.on('closed', () => {
     win = null
   })
@@ -493,12 +622,8 @@ function createWindow(): void {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore()
-      win.focus()
-    }
-  })
+  // Starting the app again shows the window, also when it is hidden in the tray.
+  app.on('second-instance', () => showWindow())
 
   app.whenReady().then(() => {
     // A Store package has an id of its own.
@@ -507,17 +632,23 @@ if (!app.requestSingleInstanceLock()) {
     createWindow()
     updater.start()
     autoSessions.start()
-    app.on('activate', () => {
-      if (BrowserWindow.getAllWindows().length === 0) createWindow()
-    })
+    tray.set(settings.get().closeToTray)
+    monitor.start()
+    app.on('activate', () => showWindow())
+  })
+
+  // Also when an update installs: then the window must really close.
+  app.on('before-quit', () => {
+    quitting = true
   })
 
   app.on('will-quit', () => {
     assistant.stop()
+    monitor.stop()
     stopProcessWorker()
   })
 
   app.on('window-all-closed', () => {
-    if (!isMac) app.quit()
+    if (!isMac && !tray.active) app.quit()
   })
 }
