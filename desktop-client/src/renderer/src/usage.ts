@@ -49,6 +49,30 @@ export function isOutdated(u: PlanUsage, now = Date.now()): boolean {
   return u.error !== null || now - (u.measuredAt ?? u.checkedAt) > 2 * USAGE_TTL_MS
 }
 
+// ---- pace of the weekly limits ---------------------------------------------------
+
+const HOUR_MS = 60 * 60 * 1000
+const WEEK_MS = 7 * 24 * HOUR_MS
+/** Too little of the limit, or of the week, to tell a pace from. */
+const PACE_MIN_PERCENT = 10
+const PACE_MIN_ELAPSED_MS = 12 * HOUR_MS
+
+/**
+ * When a weekly limit runs out if it goes on being used as fast as since its
+ * week began, or null when it lasts until it resets or it is too soon to tell.
+ * The same rule, with the same numbers, as in the Claude app.
+ */
+export function runsOutAt(limit: UsageLimit, measuredAt: number, now = Date.now()): number | null {
+  if (!/^(weekly|seven_day)/.test(limit.kind) || !limit.resetsAt || hasReset(limit, now)) return null
+  const resetsAt = Date.parse(limit.resetsAt)
+  const percent = Math.floor(limit.percent + 1e-9)
+  const elapsed = measuredAt - (resetsAt - WEEK_MS)
+  if (Number.isNaN(resetsAt) || percent < PACE_MIN_PERCENT || percent >= 100 || elapsed < PACE_MIN_ELAPSED_MS) return null
+  const at = measuredAt + ((100 - percent) * elapsed) / percent
+  // Already past when the numbers are old: they no longer tell.
+  return at > now && at < resetsAt ? at : null
+}
+
 // ---- kept between starts ---------------------------------------------------------
 
 const STORAGE_KEY = 'planUsage'

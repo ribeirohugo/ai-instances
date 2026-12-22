@@ -24,6 +24,7 @@ import { labelOf, toolFor } from '../../../shared/names'
 import type { ToolId } from '../../../shared/tools'
 import { nameHue, relativeTime, untilTime } from '../format'
 import { dateLocale, msg, t, tm } from '../i18n'
+import { paceWarning } from '../pace'
 import { useStore } from '../store'
 import { MONO } from '../theme'
 import { hasReset, isOutdated, type KnownUsage } from '../usage'
@@ -302,12 +303,13 @@ export function measuredTime(usage: KnownUsage): string {
 }
 
 /** A usage limit with its bar, percentage and reset time (instance page). */
-export function UsageMeter({ limit, outdated }: { limit: UsageLimit; outdated: boolean }): ReactNode {
+export function UsageMeter({ limit, usage }: { limit: UsageLimit; usage: KnownUsage }): ReactNode {
   // Reset since it was read: the percentage is no longer true.
   const reset = hasReset(limit)
+  const pace = paceWarning(limit, usage)
   const used = reset ? t('Reset since the last check') : t('{percent} used', { percent: pct(limit.percent) })
   return (
-    <Box sx={{ opacity: outdated ? 0.6 : 1 }}>
+    <Box sx={{ opacity: isOutdated(usage) ? 0.6 : 1 }}>
       <Stack direction="row" sx={{ alignItems: 'baseline', mb: 0.5 }}>
         <Typography variant="body2" sx={{ flex: 1, fontWeight: 600 }}>
           {tm(limit.label)}
@@ -326,6 +328,11 @@ export function UsageMeter({ limit, outdated }: { limit: UsageLimit; outdated: b
       {limit.resetsAt && (
         <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mt: 0.5 }}>
           {resetText(limit)}
+        </Typography>
+      )}
+      {pace && (
+        <Typography variant="body2" sx={{ mt: 0.5 }}>
+          {pace}
         </Typography>
       )}
     </Box>
@@ -373,6 +380,7 @@ export function UsageMini({ name, login, usage }: { name: string; login: LoginSt
               {hasReset(l)
                 ? t('reset since the last check')
                 : t('{percent} used', { percent: pct(l.percent) }) + (l.resetsAt ? ` · ${t('resets {when}', { when: untilTime(l.resetsAt) })}` : '')}
+              <div>{paceWarning(l, usage)}</div>
             </div>
           ))}
           <div>{t('Read {when}', { when: measuredTime(usage) })}</div>
