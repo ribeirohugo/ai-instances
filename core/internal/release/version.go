@@ -3,4 +3,4 @@
 package release
 
 // Version of ai-instances.
-var Version = "1.1.0"
+var Version = "1.2.0"
