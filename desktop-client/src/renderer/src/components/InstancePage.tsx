@@ -369,8 +369,8 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
             {t(tool.loginNote)}
           </Alert>
         )}
-        {!instance.removed && !!activity[n]?.length && <OpenSessions sessions={activity[n]} />}
         {!instance.removed && <UsageSection name={n} />}
+        {!instance.removed && !!activity[n]?.length && <OpenSessions sessions={activity[n]} />}
         {!instance.removed && (
           <Section
             title={t('Run it')}
