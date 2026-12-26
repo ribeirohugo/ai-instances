@@ -16,6 +16,7 @@ import type {
   ProjectChange,
   ProjectInfo,
   RunningMap,
+  ScheduleRequest,
   StartOptions,
   SystemInfo,
   UpdateState
@@ -53,6 +54,8 @@ export type DialogState =
   | { kind: 'start'; name: string }
   /** Opens an instance in a project, with one of its tasks. */
   | { kind: 'start-project'; id: string; task?: string }
+  /** Schedules a prompt in a project, from one of its tasks or a new one. */
+  | { kind: 'schedule'; id: string; task?: string }
   | { kind: 'prune' }
   | { kind: 'action'; name: string; action: ActionId }
   /** It is not known whether a 5-hour session is running, because of `reason`. */
@@ -136,6 +139,10 @@ interface Store {
   start(name: string, options?: StartOptions, confirmed?: boolean): Promise<boolean>
   /** Changes the projects or their tasks. Returns the list after it, or null when it failed. */
   changeProjects(change: ProjectChange): Promise<ProjectInfo[] | null>
+  /** Schedules a prompt in a project. */
+  schedulePrompt(id: string, request: ScheduleRequest): Promise<boolean>
+  /** Starts a scheduled prompt now. */
+  runSchedule(id: string, schedule: string): Promise<void>
   /** Runs ai-instances doctor again. */
   checkHealth(): Promise<void>
   /** Runs the fix of a doctor check (the UI asks first). */
@@ -470,6 +477,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     )
     const offUpdate = api.onUpdate(setUpdate)
     const offActivity = api.onActivity(setActivity)
+    const offProjects = api.onProjects(() => void loadProjects())
     void api.getActivity().then(setActivity)
     void api.getUpdate().then(setUpdate)
     void api.getSettings().then((s) => {
@@ -483,6 +491,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       off()
       offUpdate()
       offActivity()
+      offProjects()
     }
   }, [loadInstances, loadProjects])
 
@@ -638,6 +647,13 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
           case 'session':
             title = t('{name} needs you', { name: a.name })
             body = [a.title, waitingText(a.waitingFor)].filter(Boolean).join('\n')
+            break
+          case 'schedule':
+            if (a.outcome === 'started') title = t('Started the scheduled prompt of {project} with {name}', { project: a.project, name: a.name })
+            else {
+              title = t('The scheduled prompt of {project} did not start', { project: a.project })
+              body = a.error ? tm(a.error) : t('The app was not running at its time, or was offline.')
+            }
         }
         const n = new Notification(title, { body })
         n.onclick = () => api.showWindow(a.name)
@@ -806,6 +822,27 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       } catch (err) {
         notify(cleanError(err), 'error')
         return null
+      }
+    },
+    schedulePrompt: async (id, request) => {
+      try {
+        setProjects(await api.schedulePrompt(id, request))
+        notify(t('Prompt scheduled'), 'success')
+        return true
+      } catch (err) {
+        notify(cleanError(err), 'error')
+        return false
+      }
+    },
+    runSchedule: async (id, schedule) => {
+      try {
+        const list = await api.runSchedule(id, schedule)
+        setProjects(list)
+        const name = list.find((p) => p.id === id)?.schedules.find((s) => s.id === schedule)?.launch.instance ?? ''
+        notify(t('Opened {name} in a new terminal', { name }), 'success')
+        window.setTimeout(() => void refreshRunning(), 4000)
+      } catch (err) {
+        notify(cleanError(err), 'error')
       }
     },
     checkHealth,

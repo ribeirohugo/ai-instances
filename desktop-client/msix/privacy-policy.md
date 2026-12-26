@@ -30,7 +30,7 @@ None of this is sent to us.
 ## What the app keeps
 
 - Your preferences, the folders you recently opened instances in, the projects
-  you add with the tasks you write for them, and the last
+  you add with the tasks and scheduled prompts you write for them, and the last
   plan usage numbers with the account they belong to, in the app's own data
   folder. Windows deletes them when you uninstall the app. You can clear the
   recent folders in Settings → Projects.
@@ -46,6 +46,7 @@ None of this is sent to us.
 | **Check plan usage** is on (you can turn it off in Settings → Privacy) | The login token of each Claude Code instance that is logged in, to read its plan usage. Also while the app runs in the tray | Anthropic (`api.anthropic.com`) |
 | You ask the assistant something | Your messages; the app's settings and versions; the name, login state, plan, last use, size and plan usage of each instance. Not your emails, organizations, logins, files or conversations | Anthropic, through your own Claude Code |
 | You start a 5-hour session, or turn on starting them automatically (off by default) | A short message, which you can change in Settings | Anthropic, through your own Claude Code |
+| You schedule a prompt in a project | The prompt, when its time comes. For the next session or week, the app reads the plan usage when you schedule it | The maker of the AI you pick, through your own copy of it |
 
 The app does not save your conversations with the assistant.
 

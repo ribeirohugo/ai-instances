@@ -31,6 +31,7 @@ What differs between AIs is in a few places:
 | The options offered when opening an AI, and how a task becomes its first message | `src/shared/launch.ts` |
 | The doctor fixes the app agrees to run | `src/main/health.ts` |
 | Projects, their tasks and the scan | `src/main/projects.ts` |
+| Scheduled prompts: when they start, and starting them | `src/main/schedules.ts`, `src/shared/schedule.ts` |
 | Folder rules and start folders | `src/shared/projects.ts` |
 | Reading and removing trusted folders | `src/main/trust.ts` |
 
@@ -123,6 +124,7 @@ src/
     terminal.ts    opens an instance in a terminal window
     settings.ts    app preferences (stored in Electron's userData folder), export and import
     projects.ts    the Projects page: the list, its tasks, and finding Git repositories
+    schedules.ts   starts the scheduled prompts of the projects
     recentFolders.ts folders instances were opened in
     configFiles.ts reads and saves config files, without losing a change made elsewhere
     trust.ts       the folders each AI trusts: reads them, and takes them off the list

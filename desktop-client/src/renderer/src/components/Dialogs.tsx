@@ -29,6 +29,7 @@ import {
   isWorktreeName,
   isModelName,
   launchArgs,
+  MAX_TASK,
   modelArgs,
   MODELS,
   NO_LAUNCH_OPTIONS,
@@ -42,14 +43,16 @@ import {
 } from '../../../shared/launch'
 import { labelOf, labelProblem, toolFor } from '../../../shared/names'
 import { startSessionCommand } from '../../../shared/planSession'
-import { ruleFor } from '../../../shared/projects'
+import { otherInstanceFor, ruleFor } from '../../../shared/projects'
+import { nextStart, type ScheduleWhen } from '../../../shared/schedule'
 import { TOOLS, type ToolId } from '../../../shared/tools'
 import type { CreateSource, ProjectInfo, StartOptions } from '../../../shared/types'
 import { api, SEP } from '../api'
-import { commandLine, formatSize, shellArg, tildePath } from '../format'
+import { commandLine, dateTimeInput, dayTime, formatSize, shellArg, tildePath, untilTime } from '../format'
 import { msg, rich, t, tm, tn } from '../i18n'
 import { useStore } from '../store'
 import { ChoiceDialog, EquivalentCommand, Mono } from './common'
+import { WHEN_LABELS } from './ProjectSchedules'
 
 function useSubmit(): [boolean, (work: () => Promise<boolean>) => Promise<void>] {
   const { closeDialog } = useStore()
@@ -606,9 +609,21 @@ function StartDialog({ name }: { name: string }): ReactNode {
   )
 }
 
-/** Opens an instance of any AI in a project, with one of its tasks as the first message. */
-function StartProjectDialog({ project, task: firstTask }: { project: ProjectInfo; task?: string }): ReactNode {
-  const { active, settings, system, start } = useStore()
+interface ProjectLaunchPick {
+  /** '' while there is no instance. */
+  name: string
+  tool: ReturnType<typeof toolFor>
+  model: string
+  effort: string
+  /** The options besides the model and the effort. `cont`: it continues a conversation. */
+  args: (cont: boolean) => string
+  valid: (cont: boolean) => boolean
+  fields: (cont: boolean) => ReactNode
+}
+
+/** Picks an instance of any AI, and its options, for opening it in a project. */
+function useProjectLaunch(project: ProjectInfo): ProjectLaunchPick {
+  const { active, settings, system } = useStore()
   const names = active.map((i) => i.name)
   const last = project.launch && names.includes(project.launch.instance) ? project.launch : null
   // The last one used here, else the one the folder rules link it to.
@@ -626,19 +641,7 @@ function StartProjectDialog({ project, task: firstTask }: { project: ProjectInfo
   // Of the AIs whose models the app does not list.
   const [model, setModel] = useState(last?.model ?? '')
   const [effort, setEffort] = useState(last?.effort ?? '')
-  const [taskId, setTaskId] = useState(firstTask ?? '')
-  const [cont, setCont] = useState(false)
-  const [busy, submit] = useSubmit()
-
-  const open = project.tasks.filter((x) => !x.done || x.id === firstTask)
-  const task = open.find((x) => x.id === taskId)
-  const goOn = cont && !task
   const badModel = !tool.launchOptions && model !== '' && !isModelName(model)
-  const worktree = launch.worktree && !goOn
-  const picked = tool.launchOptions ? { model: launch.model, effort: launch.effort } : { model, effort }
-  const args = [goOn ? tool.continueArgs : '', tool.launchOptions ? launchArgs({ ...launch, model: '', effort: '', worktree }) : ''].filter(Boolean).join(' ')
-  const prompt = task && taskPrompt(task.text, api.platform)
-  const command = [name, args, modelArgs(tool.id, badModel ? '' : picked.model, picked.effort), ...(prompt ? promptArgs(tool.id, prompt).map(shellArg) : [])]
 
   const pick = (next: string): void => {
     if (toolFor(next).id !== tool.id) {
@@ -648,59 +651,91 @@ function StartProjectDialog({ project, task: firstTask }: { project: ProjectInfo
     setChosen(next)
   }
 
+  return {
+    name,
+    tool,
+    model: tool.launchOptions ? launch.model : model,
+    effort: tool.launchOptions ? launch.effort : effort,
+    args: (cont) => (tool.launchOptions ? launchArgs({ ...launch, model: '', effort: '', worktree: launch.worktree && !cont }) : ''),
+    valid: (cont) =>
+      name !== '' && !badModel && !(tool.launchOptions && launch.worktree && !cont && launch.worktreeName !== '' && !isWorktreeName(launch.worktreeName)),
+    fields: (cont) => (
+      <>
+        <ToggleButtonGroup
+          exclusive
+          fullWidth
+          size="small"
+          value={tool.id}
+          onChange={(_e, v: ToolId | null) => {
+            const first = active.filter((i) => i.tool === v).sort((a, b) => Number(a.main) - Number(b.main))[0]
+            if (first) pick(first.name)
+          }}
+          aria-label={t('AI')}
+        >
+          {TOOLS.map((ai) => (
+            <ToggleButton key={ai.id} value={ai.id} disabled={!active.some((i) => i.tool === ai.id)}>
+              {ai.label}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+        <TextField select fullWidth size="small" label={t('Instance')} value={name} onChange={(e) => pick(e.target.value)}>
+          {active
+            .filter((i) => i.tool === tool.id)
+            .map((i) => (
+              <MenuItem key={i.name} value={i.name}>
+                {i.name}
+                {i.account ? ` · ${i.account}` : ''}
+              </MenuItem>
+            ))}
+        </TextField>
+        {tool.launchOptions ? (
+          <LaunchFields value={launch} onChange={setLaunch} cont={cont} />
+        ) : (
+          <Stack direction="row" spacing={1.5}>
+            <TextField
+              fullWidth
+              size="small"
+              label={t('Model')}
+              placeholder={t('As configured')}
+              value={model}
+              onChange={(e) => setModel(e.target.value.trim())}
+              error={badModel}
+              helperText={badModel ? t('Not a valid model name') : t('A name {ai} knows. Empty uses the one of its settings.', { ai: tool.label })}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { spellCheck: false, autoComplete: 'off', dir: 'ltr' } }}
+            />
+            <OptionSelect label={t('Effort')} value={effort} options={TOOL_EFFORTS[tool.id].map((v) => ({ value: v, label: v }))} onChange={setEffort} />
+          </Stack>
+        )}
+      </>
+    )
+  }
+}
+
+/** Opens an instance of any AI in a project, with one of its tasks as the first message. */
+function StartProjectDialog({ project, task: firstTask }: { project: ProjectInfo; task?: string }): ReactNode {
+  const { start } = useStore()
+  const pick = useProjectLaunch(project)
+  const { name, tool, model, effort } = pick
+  const [taskId, setTaskId] = useState(firstTask ?? '')
+  const [cont, setCont] = useState(false)
+  const [busy, submit] = useSubmit()
+
+  const open = project.tasks.filter((x) => !x.done || x.id === firstTask)
+  const task = open.find((x) => x.id === taskId)
+  const goOn = cont && !task
+  const args = [goOn ? tool.continueArgs : '', pick.args(goOn)].filter(Boolean).join(' ')
+  const prompt = task && taskPrompt(task.text, api.platform)
+  const command = [name, args, modelArgs(tool.id, isModelName(model) ? model : '', effort), ...(prompt ? promptArgs(tool.id, prompt).map(shellArg) : [])]
+
   return (
     <Frame
       title={t('Open {name}', { name: project.name })}
       submitLabel={t('Open in terminal')}
       busy={busy}
-      disabled={!name || badModel || (tool.launchOptions && worktree && launch.worktreeName !== '' && !isWorktreeName(launch.worktreeName))}
-      onSubmit={() => void submit(() => start(name, { cwd: project.path, args, project: { id: project.id, task: task?.id, ...picked } }))}
+      disabled={!pick.valid(goOn)}
+      onSubmit={() => void submit(() => start(name, { cwd: project.path, args, project: { id: project.id, task: task?.id, model, effort } }))}
     >
-      <ToggleButtonGroup
-        exclusive
-        fullWidth
-        size="small"
-        value={tool.id}
-        onChange={(_e, v: ToolId | null) => {
-          const first = active.filter((i) => i.tool === v).sort((a, b) => Number(a.main) - Number(b.main))[0]
-          if (first) pick(first.name)
-        }}
-        aria-label={t('AI')}
-      >
-        {TOOLS.map((ai) => (
-          <ToggleButton key={ai.id} value={ai.id} disabled={!active.some((i) => i.tool === ai.id)}>
-            {ai.label}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
-      <TextField select fullWidth size="small" label={t('Instance')} value={name} onChange={(e) => pick(e.target.value)}>
-        {active
-          .filter((i) => i.tool === tool.id)
-          .map((i) => (
-            <MenuItem key={i.name} value={i.name}>
-              {i.name}
-              {i.account ? ` · ${i.account}` : ''}
-            </MenuItem>
-          ))}
-      </TextField>
-      {tool.launchOptions ? (
-        <LaunchFields value={launch} onChange={setLaunch} cont={goOn} />
-      ) : (
-        <Stack direction="row" spacing={1.5}>
-          <TextField
-            fullWidth
-            size="small"
-            label={t('Model')}
-            placeholder={t('As configured')}
-            value={model}
-            onChange={(e) => setModel(e.target.value.trim())}
-            error={badModel}
-            helperText={badModel ? t('Not a valid model name') : t('A name {ai} knows. Empty uses the one of its settings.', { ai: tool.label })}
-            slotProps={{ inputLabel: { shrink: true }, htmlInput: { spellCheck: false, autoComplete: 'off', dir: 'ltr' } }}
-          />
-          <OptionSelect label={t('Effort')} value={effort} options={TOOL_EFFORTS[tool.id].map((v) => ({ value: v, label: v }))} onChange={setEffort} />
-        </Stack>
-      )}
+      {pick.fields(goOn)}
       <TextField
         select
         fullWidth
@@ -732,6 +767,125 @@ function StartProjectDialog({ project, task: firstTask }: { project: ProjectInfo
           }
         />
       )}
+      <EquivalentCommand command={`cd "${project.path}" && ${command.filter(Boolean).join(' ')}`} />
+    </Frame>
+  )
+}
+
+/** Schedules a prompt that starts an AI in a project on its own. */
+function ScheduleDialog({ project, task: taskId }: { project: ProjectInfo; task?: string }): ReactNode {
+  const { active, settings, system, usage, schedulePrompt, updateSettings } = useStore()
+  const pick = useProjectLaunch(project)
+  const { name, tool, model, effort } = pick
+  const task = project.tasks.find((x) => x.id === taskId)
+  const [text, setText] = useState(task?.text ?? '')
+  const [chosen, setChosen] = useState<ScheduleWhen>('time')
+  // The next full hour, at least half an hour from now.
+  const [now] = useState(Date.now)
+  const [time, setTime] = useState(() => dateTimeInput(Math.ceil((now + 30 * 60_000) / 3_600_000) * 3_600_000))
+  const [busy, submit] = useSubmit()
+
+  // Those two come from the plan usage.
+  const planned = tool.usage && settings.checkUsage && api.platform !== 'darwin'
+  const when = planned ? chosen : 'time'
+  const at = Date.parse(time)
+  const prompt = taskPrompt(text, api.platform)
+  const args = pick.args(false)
+  const command = [name, args, modelArgs(tool.id, isModelName(model) ? model : '', effort), ...(prompt ? promptArgs(tool.id, prompt).map(shellArg) : [])]
+  const rules = settings.folderRules.filter((r) => active.some((i) => i.name === r.instance))
+  const linked = name && otherInstanceFor(project.path, name, rules, system?.home ?? '', api.platform)
+
+  const plan = (w: 'session' | 'week'): string => {
+    const known = usage[name]
+    const next = known ? nextStart(known, w, now) : null
+    if (next === null) return t('The app checks when that is as you schedule it.')
+    if (next <= now) return t('None is running now, so it starts right away.')
+    return `${dayTime(next)} · ${untilTime(new Date(next).toISOString())}`
+  }
+  const option = (value: ScheduleWhen, note?: string): ReactNode => (
+    <FormControlLabel
+      value={value}
+      disabled={value !== 'time' && !planned}
+      sx={{ alignItems: 'flex-start', mb: 0.5 }}
+      control={<Radio size="small" sx={{ py: 0.5 }} />}
+      label={
+        <>
+          <Typography variant="body2" sx={{ pt: 0.4 }}>
+            {t(WHEN_LABELS[value])}
+          </Typography>
+          {note && (
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              {note}
+            </Typography>
+          )}
+        </>
+      }
+    />
+  )
+
+  return (
+    <Frame
+      title={t('Schedule a prompt in {name}', { name: project.name })}
+      submitLabel={t('Schedule')}
+      busy={busy}
+      disabled={!pick.valid(false) || !prompt || (when === 'time' && Number.isNaN(at))}
+      onSubmit={() => void submit(() => schedulePrompt(project.id, { text, task: task?.id, instance: name, model, effort, args, when, at: when === 'time' ? at : undefined }))}
+    >
+      <TextField
+        autoFocus
+        fullWidth
+        multiline
+        maxRows={8}
+        size="small"
+        label={t('Prompt')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        helperText={prompt !== text.trim() ? t('Line breaks and double quotes change, because the Windows command line cannot pass them.') : undefined}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { maxLength: MAX_TASK, dir: 'auto' } }}
+      />
+      <Box>
+        <RadioGroup value={when} onChange={(e) => setChosen(e.target.value as ScheduleWhen)} aria-label={t('When')}>
+          {option('time')}
+          {when === 'time' && (
+            <TextField
+              type="datetime-local"
+              size="small"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              // The browser draws its calendar button in the colours of this.
+              sx={(theme) => ({ ml: 3.75, mb: 1, alignSelf: 'flex-start', colorScheme: theme.palette.mode })}
+              slotProps={{ htmlInput: { min: dateTimeInput(now), 'aria-label': t('Date and time') } }}
+            />
+          )}
+          {option('session', planned ? plan('session') : undefined)}
+          {option('week', planned ? plan('week') : undefined)}
+        </RadioGroup>
+        {!planned && (
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            {t('The next session and week need the plan usage, which the app cannot read for this instance.')}
+          </Typography>
+        )}
+      </Box>
+      {pick.fields(false)}
+      {linked && (
+        <Alert severity="warning">
+          {rich('Your folder rules link {folder} to {linked}, not to {name}.', {
+            folder: <Mono>{tildePath(project.path, system?.home)}</Mono>,
+            linked: <Mono>{linked}</Mono>,
+            name: <Mono>{name}</Mono>
+          })}
+        </Alert>
+      )}
+      <Alert severity="info">
+        {t('It opens a terminal at that time. The app must be running and the computer awake. If the AI asks for permission, or whether you trust the folder, it waits for you.')}
+        {!settings.closeToTray && (
+          <Box sx={{ mt: 0.5, ml: -0.75 }}>
+            <Button size="small" color="inherit" onClick={() => void updateSettings({ closeToTray: true })}>
+              {t('Keep in the tray')}
+            </Button>
+          </Box>
+        )}
+      </Alert>
       <EquivalentCommand command={`cd "${project.path}" && ${command.filter(Boolean).join(' ')}`} />
     </Frame>
   )
@@ -851,6 +1005,10 @@ export function Dialogs(): ReactNode {
     case 'start-project': {
       const project = projects?.find((p) => p.id === dialog.id)
       return project ? <StartProjectDialog project={project} task={dialog.task} /> : null
+    }
+    case 'schedule': {
+      const project = projects?.find((p) => p.id === dialog.id)
+      return project ? <ScheduleDialog project={project} task={dialog.task} /> : null
     }
     case 'prune':
       return <PruneDialog />

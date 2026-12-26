@@ -12,8 +12,11 @@ import type {
   LoginStatus,
   PickFileLabels,
   PlanUsage,
+  Project,
   ProjectChange,
   ProjectInfo,
+  ProjectLaunch,
+  ScheduleRequest,
   SessionQuery,
   SettingsFileLabels,
   SettingsImport,
@@ -32,10 +35,11 @@ import { checkFixArgs, isSyncItem } from './health'
 import { createInstaller } from './installer'
 import { Monitor } from './monitor'
 import { binDir, configDir, home, isMac, isStoreApp, isWindows, launcherPath } from './paths'
-import { AutoSessions, startPlanSession } from './planSession'
+import { AutoSessions, freshUsage, startPlanSession } from './planSession'
 import { getRunning, stopProcessWorker } from './processes'
 import { describeProjects, ProjectsStore, readLaunch, scanProjects } from './projects'
 import { RecentFolders } from './recentFolders'
+import { Schedules, scheduleTime } from './schedules'
 import { exportSettings, readSettingsFile, SettingsStore } from './settings'
 import { hasWindowsTerminal, openTerminal } from './terminal'
 import { AppTray } from './tray'
@@ -170,6 +174,19 @@ const autoSessions = new AutoSessions({
   }
 })
 
+const schedules = new Schedules({
+  projects,
+  names: () => activeNames,
+  online: () => net.isOnline(),
+  open: (project, s) => openInProject(project, s.launch, s.args, s.text, s.task),
+  onAlert: (alert) => {
+    if (settings.get().notifications && win && !win.isDestroyed()) win.webContents.send('app:alert', alert)
+  },
+  onChange: () => {
+    if (win && !win.isDestroyed()) win.webContents.send('projects:changed')
+  }
+})
+
 const assistant = new Assistant({
   cli,
   dir: join(app.getPath('userData'), 'assistant'),
@@ -268,31 +285,37 @@ const settingsFilters = (labels: SettingsFileLabels): Electron.FileFilter[] => [
 /** No settings file comes close to this. */
 const MAX_SETTINGS_BYTES = 1024 * 1024
 
-/** Opens an instance in a project of the Projects page, with one of its tasks when the options have it. */
-async function startInProject(name: string, args: string, options: NonNullable<StartOptions['project']>): Promise<void> {
-  const project = projects.find(options.id)
+/** Opens an instance in a project, with a first message when there is one. */
+async function openInProject(project: Project, launch: ProjectLaunch, args: string, text: string | null, task: string | null): Promise<void> {
   // Never in another folder instead: the task is for this one.
   if (!isDir(project.path)) throw new Error(`Folder not found: ${project.path}`)
-  const task = options.task === undefined ? null : project.tasks.find((t) => t.id === options.task)
-  if (task === undefined) throw new Error('This task is no longer on the list')
+  const name = launch.instance
   const tool = toolFor(name).id
-  // Checked: they become arguments.
-  const launch = readLaunch({ instance: name, model: options.model, effort: options.effort })!
   await openTerminal({
     name,
     title: name,
     launcher: launcherPath(name),
     cwd: project.path,
     args: [args, modelArgs(tool, launch.model, launch.effort)].filter(Boolean).join(' '),
-    prompt: task ? promptArgs(tool, taskPrompt(task.text, process.platform)) : [],
+    prompt: text === null ? [] : promptArgs(tool, taskPrompt(text, process.platform)),
     preference: settings.get().terminal
   })
   recentFolders.add(project.path, name)
   try {
-    projects.opened(project.id, launch, task?.id)
+    projects.opened(project.id, launch, task ?? undefined)
   } catch {
     // It is open. Not remembering with what is no reason to say it failed.
   }
+}
+
+/** Opens an instance in a project of the Projects page, with one of its tasks when the options have it. */
+async function startInProject(name: string, args: string, options: NonNullable<StartOptions['project']>): Promise<void> {
+  const project = projects.find(options.id)
+  const task = options.task === undefined ? null : project.tasks.find((t) => t.id === options.task)
+  if (task === undefined) throw new Error('This task is no longer on the list')
+  // Checked: they become arguments.
+  const launch = readLaunch({ instance: name, model: options.model, effort: options.effort })!
+  await openInProject(project, launch, args, task?.text ?? null, task?.id ?? null)
 }
 
 async function startInstance(name: string, options: StartOptions = {}): Promise<void> {
@@ -321,6 +344,7 @@ function registerIpc(): void {
     setNames(list.filter((i) => !i.removed && !i.main).map((i) => i.name), list.filter((i) => !i.removed).map((i) => i.name))
     // The first list comes right after the app opens: do not wait for the timer.
     void autoSessions.tick()
+    void schedules.tick()
     return list
   })
 
@@ -590,6 +614,19 @@ function registerIpc(): void {
     return describeProjects(projects.get())
   })
 
+  ipcMain.handle('projects:schedule', async (_e, id: unknown, request: ScheduleRequest): Promise<ProjectInfo[]> => {
+    const name = assertTarget(request?.instance)
+    const at = await scheduleTime(request.when, request.at, () => freshUsage(cli, name, readUsage))
+    projects.schedule(String(id), request, at)
+    void schedules.tick()
+    return describeProjects(projects.get())
+  })
+
+  ipcMain.handle('projects:runSchedule', async (_e, id: unknown, schedule: unknown): Promise<ProjectInfo[]> => {
+    await schedules.run(String(id), String(schedule))
+    return describeProjects(projects.get())
+  })
+
   ipcMain.handle('projects:scan', (_e, folder?: unknown) =>
     scanProjects(typeof folder === 'string' && folder ? folder : null, activeNames, trustedPaths, projects.get())
   )
@@ -715,6 +752,7 @@ if (!app.requestSingleInstanceLock()) {
     tray.set(settings.get().closeToTray)
     monitor.start()
     activity.start()
+    schedules.start()
     app.on('activate', () => showWindow())
   })
 
@@ -727,6 +765,7 @@ if (!app.requestSingleInstanceLock()) {
     assistant.stop()
     monitor.stop()
     activity.stop()
+    schedules.stop()
     stopProcessWorker()
   })
 

@@ -192,7 +192,7 @@ A visual home for all your instances. It is built with Electron, React and Mater
 - **Start the 5-hour session** of a Claude plan with one click, or automatically if you turn that on. It sends a tiny message, only when no session is running.
 - **Manage:** create, clone, rename, delete and restore instances. Every dialog shows the equivalent CLI command.
 - **Open in terminal:** Windows Terminal, Terminal.app or your Linux terminal, with an optional project folder, continuing the last conversation, and extra arguments. For Claude Code also the model, effort, permission mode, a Git worktree, Chrome and Remote Control.
-- **Projects:** find the Git repositories in the folders your instances trust, or add folders yourself. Keep a task list for each, and open any AI there with the model, effort and task you pick.
+- **Projects:** find the Git repositories in the folders your instances trust, or add folders yourself. Keep a task list for each, and open any AI there with the model, effort and task you pick. Schedule a prompt for a set time, or for when your next 5-hour session or week starts.
 - **Folder rules:** give each instance a start folder, and link folders to instances: the app asks before it opens the wrong one there.
 - **Compare** two instances, and copy settings, skills or agents between them.
 - **Trusted folders:** see where each instance starts without asking, and make it ask again.
@@ -204,7 +204,7 @@ A visual home for all your instances. It is built with Electron, React and Mater
 - **Updates:** the app tells you when there is a new version, and downloads and installs it when you say so. The CLI comes with it.
 - **Settings** in tabs, which you can export to a file and import on another computer.
 
-The login and usage checks never send a prompt, so they never use tokens. Only starting a 5-hour session does, when you click it or turn on doing it automatically, and the built-in assistant, when you ask it something. The app makes only two network requests on its own, the usage check and the update check, and you can turn each off in **Settings → Privacy**. Read the **[Desktop app guide →](docs/desktop-app.md)**
+The login and usage checks never send a prompt, so they never use tokens. Only starting a 5-hour session does, when you click it or turn on doing it automatically, the prompts you schedule, and the built-in assistant, when you ask it something. The app makes only two network requests on its own, the usage check and the update check, and you can turn each off in **Settings → Privacy**. Read the **[Desktop app guide →](docs/desktop-app.md)**
 
 ## 🧠 How it works
 
