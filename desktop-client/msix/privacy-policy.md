@@ -1,6 +1,6 @@
 # Privacy policy of AI Instances
 
-Last updated: December 19, 2026
+Last updated: December 26, 2026
 
 This policy is about the AI Instances desktop app installed from the Microsoft
 Store. The app is made by Hugo Ribeiro, and its
@@ -19,6 +19,8 @@ Codex CLI, the app reads the files those tools keep in your user folder:
 - the account (email or user name), organization, plan and login state;
 - settings and instruction files, which you can also edit;
 - the conversations those tools saved, when you open the Sessions page;
+- the folders you told those tools to trust, when you open the Trusted folders tab.
+  The app checks that they exist, and whether they hold several projects;
 - the list of running processes, to show which instances are in use.
 
 None of this is sent to us.

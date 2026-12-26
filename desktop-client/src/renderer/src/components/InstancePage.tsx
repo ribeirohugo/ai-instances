@@ -39,6 +39,7 @@ import { isOutdated } from '../usage'
 import { BackIcon, CommandBox, CopyButton, EmptyState, InstanceAvatar, LoginLabel, Mono, StatusLabel, ToolLabel, UsageMeter, measuredTime } from './common'
 import { CompareTab } from './CompareTab'
 import { ConfigEditor } from './ConfigEditor'
+import { FoldersTab } from './FoldersTab'
 import { InstanceMenu } from './InstanceMenu'
 import { SessionsView } from './SessionsPage'
 import { OriginalChip } from './InstancesPage'
@@ -363,7 +364,7 @@ function Overview({ instance, pids }: { instance: Instance; pids: number[] }): R
           <Section title={t('Your original {ai}', { ai: tool.label })}>
             <Typography variant="body2" sx={{ color: 'text.secondary', lineHeight: 1.7 }}>
               {rich(
-                'The plain {command} command with its config in {folder}, as it was before ai-instances. It is listed here so you can see its login and settings next to your instances. ai-instances never renames or removes it, and only changes its files when you save them in the editor tabs.',
+                'The plain {command} command with its config in {folder}, as it was before ai-instances. It is listed here so you can see its login and settings next to your instances. ai-instances never renames or removes it, and only changes its files when you save them in the editor tabs or stop trusting a folder.',
                 { command: <Mono>{tool.id}</Mono>, folder: <Mono>~/{tool.mainDir}</Mono> }
               )}
             </Typography>
@@ -559,7 +560,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
     { value: 'overview', label: t('Overview') },
     ...(instance.removed ? [] : [{ value: 'actions', label: t('Actions') }]),
     { value: 'sessions', label: t('Sessions') },
-    ...(instance.removed ? [] : [{ value: 'compare', label: t('Compare') }]),
+    ...(instance.removed ? [] : [{ value: 'compare', label: t('Compare') }, { value: 'folders', label: t('Trusted folders') }]),
     ...toolFor(name).files.map((f) => ({ value: f.file, label: f.file })),
     ...(instance.removed ? [] : [{ value: 'shell', label: t('Shell') }]),
     { value: 'inspect', label: t('Inspect') }
@@ -631,7 +632,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
         </Alert>
       )}
 
-      <Tabs value={current} onChange={(_e, v: InstanceTab) => setTab(v)} sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}>
+      <Tabs value={current} onChange={(_e, v: InstanceTab) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ borderBottom: 1, borderColor: 'divider', mb: 2.5 }}>
         {tabs.map((x) => (
           <Tab key={x.value} value={x.value} label={x.label} />
         ))}
@@ -641,6 +642,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
       {current === 'actions' && <ActionsTab instance={instance} />}
       {current === 'sessions' && <SessionsView instance={name} />}
       {current === 'compare' && <CompareTab instance={instance} />}
+      {current === 'folders' && <FoldersTab key={name} instance={instance} running={pids.length > 0} />}
       {file && <ConfigEditor key={`${name}/${file.file}`} name={name} info={file} running={pids.length > 0} />}
       {current === 'shell' && <ShellTab name={name} original={instance.main} />}
       {current === 'inspect' && <InspectTab instance={instance} pids={pids} />}

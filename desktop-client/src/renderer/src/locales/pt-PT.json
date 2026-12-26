@@ -312,7 +312,7 @@
   "Start a session": "Iniciar uma sessão",
   "Continue the last conversation": "Continuar a última conversa",
   "Through the CLI": "Através da CLI",
-  "The plain {command} command with its config in {folder}, as it was before ai-instances. It is listed here so you can see its login and settings next to your instances. ai-instances never renames or removes it, and only changes its files when you save them in the editor tabs.": "O comando {command} simples, com a configuração em {folder}, como era antes do ai-instances. Aparece aqui para que possa ver o seu login e definições ao lado das suas instâncias. O ai-instances nunca lhe muda o nome nem o remove, e só altera os seus ficheiros quando os guarda nos separadores do editor.",
+  "The plain {command} command with its config in {folder}, as it was before ai-instances. It is listed here so you can see its login and settings next to your instances. ai-instances never renames or removes it, and only changes its files when you save them in the editor tabs or stop trusting a folder.": "O comando {command} simples, com a configuração em {folder}, como era antes do ai-instances. Aparece aqui para que possa ver o seu login e definições ao lado das suas instâncias. O ai-instances nunca lhe muda o nome nem o remove, e só altera os seus ficheiros quando os guarda nos separadores do editor ou deixa de confiar numa pasta.",
   "What is separate": "O que é separado",
   "This instance has its own config folder, so its own login, settings, instructions, skills, MCP servers, plugins and history. The {ai} program and your project files are shared with every instance.": "Esta instância tem a sua própria pasta de configuração e, por isso, os seus próprios login, definições, instruções, skills, servidores MCP, plugins e histórico. O programa {ai} e os ficheiros dos seus projetos são partilhados com todas as instâncias.",
   "{ai} commands run with this instance's own config, the same as typing them after {command}. Their output appears in the terminal panel. Commands that need you, like logging in, open a terminal window.": "Os comandos do {ai} são executados com a configuração desta instância, tal como escrevê-los a seguir a {command}. O resultado aparece no painel do terminal. Os comandos que precisam de si, como iniciar sessão, abrem uma janela de terminal.",
@@ -727,5 +727,35 @@
   "{n} folders": {
     "one": "{n} pasta",
     "other": "{n} pastas"
-  }
+  },
+  "Trusted folders": "Pastas de confiança",
+  "It can hold logins, cookies or keys.": "Pode conter logins, cookies ou chaves.",
+  "Private data": "Dados privados",
+  "It holds several projects, or your whole home folder. New ones in it can be trusted too.": "Contém vários projetos, ou toda a sua pasta pessoal. Os novos projetos nela também podem ficar de confiança.",
+  "Broad": "Abrangente",
+  "It was deleted or moved, or its disk is not connected.": "Foi eliminada ou movida, ou o disco dela não está ligado.",
+  "No trusted folders": "Nenhuma pasta de confiança",
+  "When {ai} asks whether you trust a folder and you say yes, it appears here.": "Quando o {ai} pergunta se confia numa pasta e responde que sim, ela aparece aqui.",
+  "{ai} starts in these folders without asking whether you trust them. The settings of a project in them can run commands on your computer.": "O {ai} inicia nestas pastas sem perguntar se confia nelas. As definições de um projeto que esteja nelas podem executar comandos no seu computador.",
+  "Close {name} first. While it runs it writes the same file, which could undo the change.": "Feche {name} primeiro. Enquanto está em execução, escreve no mesmo ficheiro, o que poderia anular a alteração.",
+  "{n} trusted folders": {
+    "one": "{n} pasta de confiança",
+    "other": "{n} pastas de confiança"
+  },
+  "{name} no longer trusts {n} folders": {
+    "one": "{name} já não confia em {n} pasta",
+    "other": "{name} já não confia em {n} pastas"
+  },
+  "Select those not found": "Selecionar as não encontradas",
+  "Open folder": "Abrir pasta",
+  "Stop trusting…": "Deixar de confiar…",
+  "Stop trusting {n} folders?": {
+    "one": "Deixar de confiar em {n} pasta?",
+    "other": "Deixar de confiar em {n} pastas?"
+  },
+  "Stop trusting": "Deixar de confiar",
+  "{ai} asks again the next time {name} starts there. The folders, their files and your sessions stay.": "O {ai} volta a perguntar da próxima vez que {name} iniciar aí. As pastas, os seus ficheiros e as suas sessões mantêm-se.",
+  "Some of these stay trusted, because a folder above them is: {folders}": "Algumas continuam de confiança, porque uma pasta acima delas também é: {folders}",
+  "The list of trusted folders could not be read": "Não foi possível ler a lista de pastas de confiança",
+  "The list of trusted folders keeps changing. Try again in a moment": "A lista de pastas de confiança não para de mudar. Tente novamente dentro de momentos"
 }

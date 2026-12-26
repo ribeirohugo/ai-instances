@@ -58,7 +58,7 @@ Launchers call the AI by name, so they always run the version you have installed
 <details>
 <summary><b>Are my originals affected?</b></summary>
 
-No. They show up in `ls` and in the app, but can't be removed or renamed. The only exception: the desktop app writes to their folders when you save a file of theirs in its editor.
+No. They show up in `ls` and in the app, but can't be removed or renamed. The only exception: the desktop app writes to their folders when you save a file of theirs in its editor, or stop [trusting a folder](desktop-app.md#trusted-folders).
 
 </details>
 

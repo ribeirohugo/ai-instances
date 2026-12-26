@@ -43,6 +43,10 @@ export const MESSAGES: readonly string[] = [
   'File not found: {path}',
   'The folder this session ran in no longer exists: {path}',
   'This file is too large to be a settings file',
+  // trust.ts, index.ts
+  'The list of trusted folders could not be read',
+  'The list of trusted folders keeps changing. Try again in a moment',
+  'Close {name} first. While it runs it writes the same file, which could undo the change.',
   // settings.ts
   'This is not a settings file exported by AI Instances',
   'This settings file was made by a newer version of AI Instances. Update the app first',

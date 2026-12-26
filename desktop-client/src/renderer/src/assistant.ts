@@ -144,6 +144,7 @@ const TAB_LABELS: Record<SettingsTab | (typeof INSTANCE_TABS)[number], string> =
   actions: msg('Actions'),
   sessions: msg('Sessions'),
   compare: msg('Compare'),
+  folders: msg('Trusted folders'),
   shell: msg('Shell'),
   inspect: msg('Inspect')
 }

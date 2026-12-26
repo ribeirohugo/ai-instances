@@ -70,7 +70,7 @@ export const SETTINGS_TABS = ['appearance', 'terminal', 'projects', 'tray', 'com
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 /** Tabs of an instance's page, next to one for each of its config files. */
-export const INSTANCE_TABS = ['overview', 'actions', 'sessions', 'compare', 'shell', 'inspect'] as const
+export const INSTANCE_TABS = ['overview', 'actions', 'sessions', 'compare', 'folders', 'shell', 'inspect'] as const
 
 export interface AssistantMessage {
   role: 'user' | 'assistant'

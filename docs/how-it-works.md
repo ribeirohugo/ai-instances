@@ -91,7 +91,7 @@ Project files, such as `<project>/CLAUDE.md`, `<project>/AGENTS.md` or `<project
 
 ## Originals
 
-Your plain `claude`, `copilot` and `codex` appear in every list under their own names, when they are installed or were used. You can `inspect`, `run`, `env` and `clone` them, but ai-instances **does not manage them**: it never writes to their folders, and `rm copilot` and `rename copilot` are refused.
+Your plain `claude`, `copilot` and `codex` appear in every list under their own names, when they are installed or were used. You can `inspect`, `run`, `env` and `clone` them, but ai-instances **does not manage them**: it never writes to their folders (the desktop app does only when you save a file of theirs, or stop trusting a folder), and `rm copilot` and `rename copilot` are refused.
 
 ## Safety rules
 

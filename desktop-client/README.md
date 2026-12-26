@@ -29,6 +29,7 @@ What differs between AIs is in a few places:
 | Telling which AI a process is | `src/main/processes.ts` |
 | The doctor fixes the app agrees to run | `src/main/health.ts` |
 | Folder rules and start folders | `src/shared/projects.ts` |
+| Reading and removing trusted folders | `src/main/trust.ts` |
 
 The texts of the UI are in English in the code, inside `t()` (see
 `src/renderer/src/i18n.ts`), and their translations in
@@ -118,6 +119,7 @@ src/
     settings.ts    app preferences (stored in Electron's userData folder), export and import
     recentFolders.ts folders instances were opened in
     configFiles.ts reads and saves config files, without losing a change made elsewhere
+    trust.ts       the folders each AI trusts: reads them, and takes them off the list
     health.ts      reads `doctor --json` and `sync --json`
     monitor.ts     watches logins and usage in the background
     alerts.ts      decides when to notify
