@@ -24,13 +24,23 @@ import {
 } from '@mui/material'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { actionCommand, getAction, type ActionId } from '../../../shared/actions'
+import {
+  EFFORTS,
+  isWorktreeName,
+  launchArgs,
+  MODELS,
+  NO_LAUNCH_OPTIONS,
+  PERMISSION_MODES,
+  type LaunchOptions,
+  type PermissionMode
+} from '../../../shared/launch'
 import { labelOf, labelProblem, toolFor } from '../../../shared/names'
 import { startSessionCommand } from '../../../shared/planSession'
 import { TOOLS, type ToolId } from '../../../shared/tools'
 import type { CreateSource, StartOptions } from '../../../shared/types'
 import { api, SEP } from '../api'
 import { commandLine, formatSize, tildePath } from '../format'
-import { rich, t, tm, tn } from '../i18n'
+import { msg, rich, t, tm, tn } from '../i18n'
 import { useStore } from '../store'
 import { ChoiceDialog, EquivalentCommand, Mono } from './common'
 
@@ -393,6 +403,98 @@ function DeleteDialog({ names }: { names: string[] }): ReactNode {
 
 const matching = createFilterOptions<string>()
 
+const MODE_LABELS: Record<PermissionMode, string> = {
+  manual: msg('Manual'),
+  acceptEdits: msg('Accept edits'),
+  plan: msg('Plan mode'),
+  auto: msg('Auto mode'),
+  bypassPermissions: msg('Bypass permissions')
+}
+
+function OptionSelect<T extends string>({
+  label,
+  value,
+  options,
+  onChange
+}: {
+  label: string
+  value: T | ''
+  options: readonly { value: T; label: string }[]
+  onChange: (v: T | '') => void
+}): ReactNode {
+  return (
+    <TextField
+      select
+      fullWidth
+      size="small"
+      label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as T | '')}
+      slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+    >
+      <MenuItem value="">
+        <em>{t('As configured')}</em>
+      </MenuItem>
+      {options.map((o) => (
+        <MenuItem key={o.value} value={o.value}>
+          {o.label}
+        </MenuItem>
+      ))}
+    </TextField>
+  )
+}
+
+/** The options of Claude Code: what it uses for this session, instead of the instance's settings. */
+function LaunchFields({ value, onChange, cont }: { value: LaunchOptions; onChange: (v: LaunchOptions) => void; cont: boolean }): ReactNode {
+  const set = (patch: Partial<LaunchOptions>): void => onChange({ ...value, ...patch })
+  const badName = value.worktreeName !== '' && !isWorktreeName(value.worktreeName)
+  const plain = <T extends string>(list: readonly T[]): { value: T; label: string }[] => list.map((v) => ({ value: v, label: v }))
+  const check = (key: 'worktree' | 'chrome' | 'remoteControl', label: string, disabled = false): ReactNode => (
+    <FormControlLabel
+      sx={{ ml: 0 }}
+      disabled={disabled}
+      control={<Checkbox size="small" checked={value[key] && !disabled} onChange={(e) => set({ [key]: e.target.checked })} />}
+      label={<Typography variant="body2">{label}</Typography>}
+    />
+  )
+  return (
+    <>
+      <Stack direction="row" spacing={1.5}>
+        <OptionSelect label={t('Model')} value={value.model} options={plain(MODELS)} onChange={(model) => set({ model })} />
+        <OptionSelect label={t('Effort')} value={value.effort} options={plain(EFFORTS)} onChange={(effort) => set({ effort })} />
+        <OptionSelect
+          label={t('Permissions')}
+          value={value.permissionMode}
+          options={PERMISSION_MODES.map((m) => ({ value: m, label: t(MODE_LABELS[m]) }))}
+          onChange={(permissionMode) => set({ permissionMode })}
+        />
+      </Stack>
+      {value.permissionMode === 'bypassPermissions' && (
+        <Alert severity="warning">
+          {t('Claude Code will run commands and change files without asking. Use it only in an isolated environment, such as a container.')}
+        </Alert>
+      )}
+      <Stack>
+        {check('worktree', t('Work in a new Git worktree, so its changes stay apart'), cont)}
+        {value.worktree && !cont && (
+          <TextField
+            size="small"
+            label={t('Worktree name')}
+            value={value.worktreeName}
+            onChange={(e) => set({ worktreeName: e.target.value.trim() })}
+            error={badName}
+            helperText={badName ? t('Use letters, digits, dots, dashes and underscores') : t('Empty picks one. The folder must be in a Git repository.')}
+            sx={{ my: 1, ml: 4.75 }}
+            slotProps={{ htmlInput: { spellCheck: false, autoComplete: 'off' } }}
+          />
+        )}
+        {check('chrome', t('Let it use Chrome'))}
+        {check('remoteControl', t('Allow Remote Control, from claude.ai and the Claude app'))}
+      </Stack>
+    </>
+  )
+}
+
 function StartDialog({ name }: { name: string }): ReactNode {
   const { settings, system, start } = useStore()
   const [cwd, setCwd] = useState(settings.instanceFolders[name] || settings.defaultCwd)
@@ -412,15 +514,19 @@ function StartDialog({ name }: { name: string }): ReactNode {
   }, [name])
   const [cont, setCont] = useState(false)
   const [extra, setExtra] = useState('')
+  const [launch, setLaunch] = useState(NO_LAUNCH_OPTIONS)
   const [busy, submit] = useSubmit()
   const tool = toolFor(name)
-  const args = [cont ? tool.continueArgs : '', extra.trim()].filter(Boolean).join(' ')
+  // A new worktree has no conversation to continue.
+  const worktree = launch.worktree && !cont
+  const args = [cont ? tool.continueArgs : '', launchArgs({ ...launch, worktree }, extra)].filter(Boolean).join(' ')
   const folder = cwd || system?.home || '~'
   return (
     <Frame
       title={t('Open {name}', { name })}
       submitLabel={t('Open in terminal')}
       busy={busy}
+      disabled={worktree && launch.worktreeName !== '' && !isWorktreeName(launch.worktreeName)}
       onSubmit={() => void submit(() => start(name, { cwd, args }))}
     >
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
@@ -463,12 +569,13 @@ function StartDialog({ name }: { name: string }): ReactNode {
           </Typography>
         }
       />
+      {tool.launchOptions && <LaunchFields value={launch} onChange={setLaunch} cont={cont} />}
       <TextField
         fullWidth
         label={t('Extra arguments for {command}', { command: tool.id })}
         value={extra}
         onChange={(e) => setExtra(e.target.value)}
-        placeholder="--model ..."
+        placeholder={tool.launchOptions ? '--add-dir ...' : '--model ...'}
         slotProps={{ htmlInput: { spellCheck: false, style: { fontFamily: 'monospace' } } }}
       />
       <EquivalentCommand command={`cd "${folder}" && ${name}${args ? ' ' + args : ''}`} />

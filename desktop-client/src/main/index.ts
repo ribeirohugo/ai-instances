@@ -21,6 +21,7 @@ import type {
 } from '../shared/types'
 import { checkLogin, checkUsage, usageOff } from './account'
 import { runAction } from './actions'
+import { Activity, listOpenSessions } from './activity'
 import { Assistant } from './assistant'
 import { Cli, splitArgs, toolVersion } from './cli'
 import { readConfig, saveConfig } from './configFiles'
@@ -130,10 +131,24 @@ const monitor = new Monitor({
   onUsage: () => tray.update()
 })
 
+const activity = new Activity({
+  names: () => activeNames,
+  list: listOpenSessions,
+  visible: () => win !== null && !win.isDestroyed() && win.isVisible() && !win.isMinimized(),
+  notifications: () => settings.get().notifications,
+  onChange: (map) => {
+    if (win && !win.isDestroyed()) win.webContents.send('sessions:activity', map)
+  },
+  onAlert: (alert) => {
+    if (win && !win.isDestroyed()) win.webContents.send('app:alert', alert)
+  }
+})
+
 function setNames(known: string[], active: string[]): void {
   knownNames = known
   activeNames = active
   monitor.keep(active)
+  activity.keep(active)
   tray.update()
 }
 
@@ -276,7 +291,14 @@ function registerIpc(): void {
     return list
   })
 
-  ipcMain.handle('instances:running', () => getRunning(knownNames))
+  ipcMain.handle('instances:running', async () => {
+    const running = await getRunning(knownNames)
+    // One that just started has sessions to look at: do not wait for its turn.
+    void activity.started(Object.keys(running).filter((n) => running[n].length > 0))
+    return running
+  })
+
+  ipcMain.handle('sessions:activity', () => activity.get())
 
   ipcMain.handle('account:login', async (_e, names: string[]) => {
     const valid = [...new Set((Array.isArray(names) ? names : []).map(assertTarget))]
@@ -647,6 +669,7 @@ if (!app.requestSingleInstanceLock()) {
     autoSessions.start()
     tray.set(settings.get().closeToTray)
     monitor.start()
+    activity.start()
     app.on('activate', () => showWindow())
   })
 
@@ -658,6 +681,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('will-quit', () => {
     assistant.stop()
     monitor.stop()
+    activity.stop()
     stopProcessWorker()
   })
 

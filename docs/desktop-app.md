@@ -84,7 +84,7 @@ ai-instances self uninstall      # optional: the command
 The home page shows every instance, AI by AI, with your originals:
 
 - **AI** it is for. Filter by one with the buttons above the table.
-- **Status:** running or idle, with the number of processes.
+- **Status:** running or idle, with the number of processes. For Claude Code also **Working** and **Needs you**: see [Running status](#running-status).
 - **Account** and **login state**: email, plan and organization for Claude Code, the GitHub user for Copilot, and the kind of login for Codex.
 - **Plan usage**, for Claude Code only: the session and weekly limits `/usage` shows, with reset times. Numbers the app could not update are marked **Outdated**, with their age.
 - **Last used** and **size on disk**.
@@ -101,7 +101,7 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 
 | Tab | What's in it |
 |---|---|
-| **Overview** | Command, config folder, launchers, account, login, plan, organization, last use, size, plan usage, and ready-to-copy commands to run it |
+| **Overview** | Command, config folder, launchers, account, login, plan, organization, last use, size, [open sessions](#running-status), plan usage, and ready-to-copy commands to run it |
 | **Actions** | [Actions](#actions) of its AI, run with this instance's config |
 | **Sessions** | This instance's conversations, as on the [Sessions page](#sessions) |
 | **Compare** | What differs from another instance of the same AI, and [copying it](#compare-and-copy) |
@@ -112,6 +112,19 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 
 **Open in terminal** starts the instance in Windows Terminal (or a Command Prompt window), Terminal.app on macOS, or your terminal on Linux. **Open with options…** lets you pick the project folder, with the ones you used recently, continue the last conversation, and add arguments. Each instance can have a start folder of its own: see [Projects](#projects).
 
+For Claude Code, **Open with options…** also has these, for that session only. What you leave **As configured** comes from the instance's settings:
+
+| Option | Argument |
+|---|---|
+| **Model** | `--model` |
+| **Effort** | `--effort`. The levels depend on the model |
+| **Permissions** | `--permission-mode`. **Bypass permissions** never asks before running a command: keep it for isolated environments |
+| **Work in a new Git worktree** | `--worktree`, with a name if you give one. The folder must be in a Git repository. Not together with continuing a conversation |
+| **Let it use Chrome** | `--chrome` |
+| **Allow Remote Control** | `--remote-control`, to go on from claude.ai or the Claude app. Needs a Claude subscription login |
+
+They need a recent Claude Code: an older one says it doesn't know the option.
+
 A Copilot instance without a login of its own shows a warning: it may start with another instance's login until you log in.
 
 Your originals can be opened, cloned and have their files edited, but they are never renamed or deleted. The app writes to their files only when you save one in an editor, or stop trusting a folder.
@@ -120,7 +133,7 @@ Your originals can be opened, cloned and have their files edited, but they are n
 
 ## Sessions
 
-The **Sessions** page lists the conversations Claude Code, Copilot and Codex kept for every instance and original, newest first: title, last prompt, the folder it ran in, last activity and size. Sessions open in a running Claude Code or Copilot are marked **Open**.
+The **Sessions** page lists the conversations Claude Code, Copilot and Codex kept for every instance and original, newest first: title, last prompt, the folder it ran in, last activity and size. Sessions open in a running Claude Code or Copilot are marked **Open**, and those of Claude Code **Working** or **Needs you** when they are.
 
 - **Filter** by instance, or with <kbd>Ctrl</kbd>+<kbd>K</kbd> by title, prompt or folder.
 - **Search inside conversations:** type in the search field and press <kbd>Enter</kbd>. It reads every transcript, so it takes a few seconds on a large history, and shows how often each session matched with the text around the first match.
@@ -224,9 +237,10 @@ It needs a Claude Code instance, or your original `claude`, that is logged in. P
 | Login, Claude Code | `claude auth status --json` with the instance's config | None |
 | Login, Copilot | The active user in the instance's `config.json`. This is the user Copilot will use, not a check that the login still works | None |
 | Login, Codex | `codex login status` with the instance's config | None |
+| Open sessions, Claude Code | `claude agents --json` with the instance's config | None |
 | Plan usage, Claude Code | The endpoint Claude Code's `/usage` reads, with the instance's OAuth token | `api.anthropic.com` only. Can be turned off |
 
-Neither check sends a prompt, so **neither uses tokens**. Only [starting a session](#starting-the-5-hour-session) and the [assistant](#assistant) do. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
+No check sends a prompt, so **none uses tokens**. Only [starting a session](#starting-the-5-hour-session) and the [assistant](#assistant) do. Turn off **Settings → Privacy → Check plan usage** and the app never reads a token, and shows a dash instead of usage.
 
 - **When the login is checked:** when the list loads or refreshes (including when the window regains focus), every minute for running instances, and right after a session ends, since that is where `/login` and `/logout` happen.
 - **When usage is fetched:** for logged-in Claude Code instances when it is missing or older than 5 minutes (looked at every minute while the window is visible, or [notifications or the tray](#tray-and-notifications) are on), when a limit resets, after a session ends, on **Recheck**, and for all of them with the list's **Refresh** button. An answer of the server is reused for 15 seconds.
@@ -259,12 +273,22 @@ The same from a terminal, or from a scheduler with the app closed: [`ai-instance
 
 A process that belongs to no instance counts as that AI's original, except those started by a launcher another tool made. Editors may run an AI in the background, which counts too. An instance started some other way (for example plain `claude` after `ai-instances env`) shows as idle. On Windows the app keeps one PowerShell process open for this, and lists processes every 8 seconds while the window is visible.
 
+**What the sessions are doing.** Claude Code tells it, so its instances show more than running or idle:
+
+| Status | Meaning |
+|---|---|
+| **Needs you** | A session asks for your permission or an answer. This includes background sessions (`claude --bg`) that stopped to ask |
+| **Working** | A session is working on an answer |
+| **Running** | Sessions are open, waiting for your next message |
+
+The **Open sessions** of an instance are on its page, with their folder. The app asks Claude Code every 10 seconds for instances with open sessions, and every minute for the others. With the window hidden it asks every 20 seconds, only for the [notifications](#tray-and-notifications). An older Claude Code that can't tell shows as running or idle.
+
 ## Tray and notifications
 
 **Settings → Tray and notifications** has two switches:
 
 - **Keep running in the tray** (the menu bar on macOS), off by default. Closing the window then only hides it, so [automatic sessions](#starting-the-5-hour-session) and notifications go on. The icon's menu shows the plan usage of each instance, opens one in a terminal, shows the window, and quits the app. On a Linux desktop without a tray, start the app again to get the window back.
-- **Show notifications**, on by default: when an instance has used 80% of a plan limit, when that limit resets, and when a login that worked expires or is rejected. Each comes once. Click one to open the instance's page.
+- **Show notifications**, on by default: when a Claude Code session needs you, when an instance has used 80% of a plan limit, when that limit resets, and when a login that worked expires or is rejected. Each comes once. Click one to open the instance's page. A session that needs you is told about after it has waited for 10 to 40 seconds, so questions you answer at once don't notify.
 
 While either is on, the app checks logins every 10 minutes and plan usage every 5, also with the window hidden. Usage alerts need **Check plan usage**, so they aren't available on macOS. There, notifications also stop when you close the window, unless the app keeps running in the menu bar.
 

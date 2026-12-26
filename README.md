@@ -188,15 +188,15 @@ A visual home for all your instances. It is built with Electron, React and Mater
 </tr>
 </table>
 
-- **At a glance:** the AI, running/idle status, account, login state, last use and disk size of every instance, and plan usage for Claude Code.
+- **At a glance:** the AI, running/idle status (for Claude Code also which sessions are working or need you), account, login state, last use and disk size of every instance, and plan usage for Claude Code.
 - **Start the 5-hour session** of a Claude plan with one click, or automatically if you turn that on. It sends a tiny message, only when no session is running.
 - **Manage:** create, clone, rename, delete and restore instances. Every dialog shows the equivalent CLI command.
-- **Open in terminal:** Windows Terminal, Terminal.app or your Linux terminal, with an optional project folder, continuing the last conversation, and extra arguments.
+- **Open in terminal:** Windows Terminal, Terminal.app or your Linux terminal, with an optional project folder, continuing the last conversation, and extra arguments. For Claude Code also the model, effort, permission mode, a Git worktree, Chrome and Remote Control.
 - **Projects:** give each instance a start folder, and link folders to instances: the app asks before it opens the wrong one there.
 - **Compare** two instances, and copy settings, skills or agents between them.
 - **Trusted folders:** see where each instance starts without asking, and make it ask again.
 - **Health:** what `ai-instances doctor` finds, with buttons to fix it.
-- **Tray and notifications:** keep it running with the window closed, and get told at 80% of a plan limit, when it resets, or when a login expires.
+- **Tray and notifications:** keep it running with the window closed, and get told when a Claude Code session needs you, at 80% of a plan limit, when it resets, or when a login expires.
 - **Edit:** the settings and instructions of each instance: `settings.json`, `CLAUDE.md`, `copilot-instructions.md`, `mcp-config.json`, `config.toml`, `AGENTS.md`.
 - **Built-in terminal panel** (<kbd>Ctrl</kbd>+<kbd>`</kbd>): shows every command the app runs, and lets you type your own.
 - **Light and dark** themes that follow your system.

@@ -36,6 +36,8 @@ export interface Tool {
   share: string
   /** It can continue a session in a new one (fork), as core/internal/domain/tool.go says. */
   fork: boolean
+  /** The app offers its options (src/shared/launch.ts) when opening it. */
+  launchOptions: boolean
   /** The app can read its plan usage. */
   usage: boolean
   /** Where to see the usage when the app cannot read it. */
@@ -70,6 +72,7 @@ export const TOOLS: readonly Tool[] = [
     continueArgs: '-c',
     badge: true,
     share: 'CLAUDE.md',
+    launchOptions: true,
     usage: true,
     usageHelp: '',
     loginNote: ''
@@ -105,6 +108,7 @@ export const TOOLS: readonly Tool[] = [
     continueArgs: '--continue',
     badge: true,
     share: '',
+    launchOptions: false,
     usage: false,
     usageHelp: "The app cannot read Copilot's plan usage. Type /usage in a session, or see your Copilot settings on GitHub.",
     loginNote:
@@ -134,6 +138,7 @@ export const TOOLS: readonly Tool[] = [
     continueArgs: 'resume --last',
     badge: false,
     share: '',
+    launchOptions: false,
     usage: false,
     usageHelp: "The app cannot read Codex's plan usage. Type /status in a session to see it.",
     loginNote: ''

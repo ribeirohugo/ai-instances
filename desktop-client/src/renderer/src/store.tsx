@@ -3,6 +3,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
+  ActivityMap,
   AppAlert,
   AppSettings,
   CliRun,
@@ -24,6 +25,7 @@ import { isRtl, LANGUAGE_IDS, resolveLanguage } from '../../shared/languages'
 import { toolFor } from '../../shared/names'
 import { otherInstanceFor, startFolder } from '../../shared/projects'
 import { api } from './api'
+import { waitingText } from './activity'
 import { forgetDrafts, renameDrafts } from './drafts'
 import { cleanError, untilTime } from './format'
 import { setLanguage, t, tm, tn } from './i18n'
@@ -70,6 +72,8 @@ interface Store {
   managed: Instance[]
   removed: Instance[]
   running: RunningMap
+  /** Open sessions of Claude Code by instance, and what they are doing. */
+  activity: ActivityMap
   /** Login state per instance name, once checked. */
   login: Record<string, LoginStatus>
   /** Plan usage per instance name: the last known numbers, also when the last check failed. */
@@ -203,6 +207,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   const [system, setSystem] = useState<SystemInfo | null>(null)
   const [instances, setInstances] = useState<Instance[] | null>(null)
   const [running, setRunning] = useState<RunningMap>({})
+  const [activity, setActivity] = useState<ActivityMap>({})
   const [login, setLogin] = useState<Record<string, LoginStatus>>({})
   const [usage, setUsage] = useState<Record<string, KnownUsage>>(loadUsage)
   const [rechecking, setRechecking] = useState<Record<string, boolean>>({})
@@ -442,6 +447,8 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       })
     )
     const offUpdate = api.onUpdate(setUpdate)
+    const offActivity = api.onActivity(setActivity)
+    void api.getActivity().then(setActivity)
     void api.getUpdate().then(setUpdate)
     void api.getSettings().then((s) => {
       settingsRef.current = s
@@ -452,6 +459,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     return () => {
       off()
       offUpdate()
+      offActivity()
     }
   }, [loadInstances])
 
@@ -602,6 +610,10 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
           case 'login':
             title = t('{name} needs you to log in again', { name: a.name })
             body = a.state === 'expired' ? t('Its login has expired.') : t('The server rejected its login.')
+            break
+          case 'session':
+            title = t('{name} needs you', { name: a.name })
+            body = [a.title, waitingText(a.waitingFor)].filter(Boolean).join('\n')
         }
         const n = new Notification(title, { body })
         n.onclick = () => api.showWindow(a.name)
@@ -713,6 +725,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     managed: (instances ?? []).filter((i) => !i.removed && !i.main),
     removed: (instances ?? []).filter((i) => i.removed),
     running,
+    activity,
     login,
     usage,
     rechecking,

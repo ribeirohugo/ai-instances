@@ -15,7 +15,6 @@
 // never refreshes tokens itself: Claude Code rotates them, and refreshing from
 // here could log a running session out.
 
-import { spawn } from 'node:child_process'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { net } from 'electron'
@@ -24,58 +23,12 @@ import { toolFor } from '../shared/names'
 import type { Cli } from './cli'
 import { CODEX_STATUS, parseCodexStatus } from './codexStatus'
 import { keepLastUsed } from './lastUsed'
-import { configDir, instanceEnv, isMac, isWindows, usedFiles } from './paths'
+import { configDir, instanceEnv, isMac, usedFiles } from './paths'
+import { runAi } from './runAi'
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 /** Checks closer together than this return the server's last answer. */
 const USAGE_MIN_INTERVAL_MS = 15_000
-
-// ---- running an AI -------------------------------------------------------------
-
-interface AiResult {
-  /** null when the AI could not be started at all. */
-  code: number | null
-  stdout: string
-  stderr: string
-}
-
-function spawnAi(viaCmd: boolean, command: string, args: string[], env: NodeJS.ProcessEnv): Promise<AiResult> {
-  const [program, argv] = viaCmd ? ['cmd.exe', ['/d', '/c', command, ...args]] : [command, args]
-  return new Promise((resolve) => {
-    let out = ''
-    let err = ''
-    let done = false
-    const finish = (code: number | null): void => {
-      if (done) return
-      done = true
-      clearTimeout(timer)
-      resolve({ code, stdout: out, stderr: err })
-    }
-    const child = spawn(program, argv, { env, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true })
-    const timer = setTimeout(() => child.kill(), 20_000)
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', (c: string) => (out += c))
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (c: string) => (err += c))
-    child.on('error', () => finish(null))
-    child.on('close', (code) => finish(code ?? -1))
-  })
-}
-
-/** AIs that, on Windows, are only reachable through cmd (e.g. an npm .cmd shim). */
-const useCmd = new Set<string>()
-
-/** Runs an AI. `isAnswer` tells its output from cmd's "not recognized". */
-async function runAi(command: string, args: string[], env: NodeJS.ProcessEnv, isAnswer: (r: AiResult) => boolean): Promise<AiResult> {
-  if (!useCmd.has(command)) {
-    const r = await spawnAi(false, command, args, env)
-    if (r.code !== null || !isWindows) return r
-  }
-  const r = await spawnAi(true, command, args, env)
-  if (!isAnswer(r)) return { ...r, code: null }
-  useCmd.add(command)
-  return r
-}
 
 // ---- login -----------------------------------------------------------------------
 
