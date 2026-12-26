@@ -38,6 +38,8 @@ export interface Tool {
   fork: boolean
   /** The app offers its options (src/shared/launch.ts) when opening it. */
   launchOptions: boolean
+  /** The app lists and edits its skills, agents and commands (src/main/library.ts). */
+  library: boolean
   /** The app can read its plan usage. */
   usage: boolean
   /** Where to see the usage when the app cannot read it. */
@@ -73,6 +75,7 @@ export const TOOLS: readonly Tool[] = [
     badge: true,
     share: 'CLAUDE.md',
     launchOptions: true,
+    library: true,
     usage: true,
     usageHelp: '',
     loginNote: ''
@@ -109,6 +112,7 @@ export const TOOLS: readonly Tool[] = [
     badge: true,
     share: '',
     launchOptions: false,
+    library: false,
     usage: false,
     usageHelp: "The app cannot read Copilot's plan usage. Type /usage in a session, or see your Copilot settings on GitHub.",
     loginNote:
@@ -139,6 +143,7 @@ export const TOOLS: readonly Tool[] = [
     badge: false,
     share: '',
     launchOptions: false,
+    library: false,
     usage: false,
     usageHelp: "The app cannot read Codex's plan usage. Type /status in a session to see it.",
     loginNote: ''

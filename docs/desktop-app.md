@@ -10,7 +10,7 @@ Built with **Electron · React · TypeScript · Material UI**. Runs on Windows, 
   <img alt="The instances list" src="assets/screenshots/instances-light.png">
 </picture>
 
-**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Compare and copy](#compare-and-copy) · [Trusted folders](#trusted-folders) · [Projects](#projects) · [Health](#health) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Assistant](#assistant) · [Login and plan usage](#login-and-plan-usage) · [Starting the 5-hour session](#starting-the-5-hour-session) · [Running status](#running-status) · [Tray and notifications](#tray-and-notifications) · [Updates](#updates) · [Settings](#settings) · [Privacy](#privacy) · [Platform notes](#platform-notes)
+**Contents:** [Get the app](#get-the-app) · [Instances list](#instances-list) · [Instance page](#instance-page) · [Compare and copy](#compare-and-copy) · [Skills and agents](#skills-and-agents) · [Trusted folders](#trusted-folders) · [Projects](#projects) · [Health](#health) · [Actions](#actions) · [Terminal panel](#terminal-panel) · [Assistant](#assistant) · [Login and plan usage](#login-and-plan-usage) · [Starting the 5-hour session](#starting-the-5-hour-session) · [Running status](#running-status) · [Tray and notifications](#tray-and-notifications) · [Updates](#updates) · [Settings](#settings) · [Privacy](#privacy) · [Platform notes](#platform-notes)
 
 ---
 
@@ -106,6 +106,7 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 | **Sessions** | This instance's conversations, as on the [Sessions page](#sessions) |
 | **Compare** | What differs from another instance of the same AI, and [copying it](#compare-and-copy) |
 | **Trusted folders** | The folders its AI starts in without asking, and [making it ask again](#trusted-folders) |
+| **Skills & agents** | The skills, agents and commands of a Claude Code instance, and [what they add to every session](#skills-and-agents) |
 | **Config files** | Editors for `settings.json` (checked as JSON), `CLAUDE.md` and `keybindings.json` (Claude Code); `settings.json`, `copilot-instructions.md` and `mcp-config.json` (Copilot); `config.toml` and `AGENTS.md` (Codex) |
 | **Shell** | The `env` lines for PowerShell, cmd and bash |
 | **Inspect** | The raw `inspect --json` output |
@@ -128,7 +129,7 @@ They need a recent Claude Code: an older one says it doesn't know the option.
 
 A Copilot instance without a login of its own shows a warning: it may start with another instance's login until you log in.
 
-Your originals can be opened, cloned and have their files edited, but they are never renamed or deleted. The app writes to their files only when you save one in an editor, or stop trusting a folder.
+Your originals can be opened, cloned and have their files edited, but they are never renamed or deleted. The app writes to their files only when you save one in an editor, change their skills and agents, or stop trusting a folder.
 
 **The editors don't overwrite a change made elsewhere.** If the file changed on disk after you opened it, for example because Claude Code saved a setting, **Save** asks whether to use the file on disk or keep yours. When you come back to the window, a changed file is loaded again, or a message says it changed if you have unsaved edits. **Open in editor** asks what to do with unsaved edits first. Unsaved edits are still there when you come back from another tab or page, but quitting the app drops them.
 
@@ -149,6 +150,27 @@ It runs `ai-instances sessions`, so the same works in a terminal: see the [CLI r
 The **Compare** tab lists the setup files of two instances of the same AI, or of an instance and your original, and each skill, agent and command on its own: **different**, **only in** one of them, or the **same**. Pick the direction, tick what you want, and **Copy**. It shows the list and the equivalent command first.
 
 Each item replaces what the target had. The target keeps its login, history, name badge and whether it loads your `~/.claude/CLAUDE.md`. Items only the target has stay, and nothing is ever copied into an original. It runs [`ai-instances sync`](cli-reference.md#sync).
+
+## Skills and agents
+
+The **Skills & agents** tab of a Claude Code instance lists what is in the `skills`, `agents` and `commands` folders of its config folder. Click one to edit its text, in the same editor as the config files. **New skill**, **New agent** and **New command** ask for a name and a description, and then open the editor for the rest.
+
+**What they add to every session.** Claude Code puts the name and description of each in the context of every session, and loads the rest only when it is used. The tab shows about how many tokens that is, for each one and in total. It is an estimate from the length of the text, and it does not count plugins, the skills of a project, or those built into Claude Code. With many skills the real number can be lower, because Claude Code shortens the list when it gets too long.
+
+To make it smaller, shorten a description or change its state:
+
+| State | In the context | You can type `/name` |
+|---|---|---|
+| **On** | Name and description | Yes |
+| **Name only** | Name | Yes |
+| **Only when you type it** | Nothing | Yes |
+| **Off** | Nothing | No |
+
+An agent is only **On** or **Off**. The state is kept in the instance's `settings.json`: `skillOverrides` for skills and commands, and an `Agent(name)` rule in `permissions.deny` for agents. The settings of a project can change it there. A skill marked **Only when you type it** next to its name has `disable-model-invocation: true` in its own file.
+
+**Delete** moves a skill with its whole folder, or the file of an agent or command, to the trash of your computer. When one is a link to another place, only the link is deleted. When a whole folder is a link, for example `skills` shared with your original, nothing in it can be created, saved or deleted from here, since that would change the other place too. You can still turn its skills off for this instance.
+
+To copy skills and agents to another instance, use [Compare](#compare-and-copy).
 
 ## Trusted folders
 

@@ -34,6 +34,8 @@ What differs between AIs is in a few places:
 | Scheduled prompts: when they start, and starting them | `src/main/schedules.ts`, `src/shared/schedule.ts` |
 | Folder rules and start folders | `src/shared/projects.ts` |
 | Reading and removing trusted folders | `src/main/trust.ts` |
+| Skills, agents and commands of Claude Code: listing, editing, turning off, and what they add to the context | `src/main/library.ts`, `src/shared/library.ts` |
+| Changing one key of `settings.json` without touching the rest, which the name badge needs | `src/main/jsonEdit.ts` |
 
 The texts of the UI are in English in the code, inside `t()` (see
 `src/renderer/src/i18n.ts`), and their translations in

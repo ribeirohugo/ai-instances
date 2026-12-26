@@ -3,6 +3,7 @@
 import type { ActionId } from './actions'
 import type { AssistantReply, AssistantRequest } from './assistant'
 import type { LanguageSetting } from './languages'
+import type { LibraryKind, LibraryState } from './library'
 import type { ScheduleWhen } from './schedule'
 import type { ToolId } from './tools'
 
@@ -447,6 +448,33 @@ export interface ConfigSaveResult {
   current: ConfigFileContent
 }
 
+/** A skill, agent or command of an instance (src/main/library.ts). */
+export interface LibraryItem {
+  kind: LibraryKind
+  /** Its text, as a path in the config folder: `skills/review/SKILL.md`. */
+  file: string
+  /** What Claude Code and settings.json call it. */
+  id: string
+  /** The id, or the file name of an agent without one. */
+  name: string
+  description: string
+  state: LibraryState
+  /** Its file says that only the user can start it. */
+  manual: boolean
+  /** Claude Code skips it: an agent without a proper name or a description. */
+  ignored: boolean
+  /** It is a link to another place. */
+  link: boolean
+  /** About how many tokens it adds to every session. */
+  tokens: number
+}
+
+export interface Library {
+  items: LibraryItem[]
+  /** The folders that are a link out of the config folder, and where to. Nothing is created or deleted in them. */
+  links: Partial<Record<LibraryKind, string>>
+}
+
 export type EnvShell = 'powershell' | 'cmd' | 'sh'
 
 /** A folder an instance was opened in from the app. */
@@ -622,6 +650,14 @@ export interface Api {
   readConfigFile(name: string, file: string): Promise<ConfigFileContent>
   /** Saves when the file on disk is still `base` (its version when read); otherwise writes nothing. */
   writeConfigFile(name: string, file: string, text: string, base: string | null): Promise<ConfigSaveResult>
+  /** The skills, agents and commands of a Claude Code instance. Their text is read and saved as a config file. */
+  getLibrary(name: string): Promise<Library>
+  /** Creates one, and returns its file. */
+  createLibraryItem(name: string, kind: LibraryKind, label: string, description: string): Promise<string>
+  /** Turns one on or off in settings.json. Returns the library after it. */
+  setLibraryState(name: string, file: string, state: LibraryState): Promise<Library>
+  /** Moves one to the trash. Returns the library after it. */
+  deleteLibraryItem(name: string, file: string): Promise<Library>
   openPath(path: string): Promise<void>
   openConfigFile(name: string, file: string): Promise<void>
   openExternal(url: string): Promise<void>

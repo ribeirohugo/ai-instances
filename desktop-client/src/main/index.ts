@@ -1,6 +1,7 @@
 import { app, BrowserWindow, clipboard, dialog, ipcMain, nativeTheme, net, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { parseLibraryFile } from '../shared/library'
 import { isOriginal, isSessionId, isTarget, isValidName, toolFor } from '../shared/names'
 import { modelArgs, promptArgs, taskPrompt } from '../shared/launch'
 import { otherInstanceFor, renameInSettings, startFolder } from '../shared/projects'
@@ -33,6 +34,7 @@ import { Cli, splitArgs, toolVersion } from './cli'
 import { readConfig, saveConfig } from './configFiles'
 import { checkFixArgs, isSyncItem } from './health'
 import { createInstaller } from './installer'
+import { assertOwnFolder, createItem, deleteItem, readLibrary, setItemState } from './library'
 import { Monitor } from './monitor'
 import { binDir, configDir, home, isMac, isStoreApp, isWindows, launcherPath } from './paths'
 import { AutoSessions, freshUsage, startPlanSession } from './planSession'
@@ -244,9 +246,15 @@ function assertTarget(name: unknown): string {
   return name
 }
 
-/** Path of a file the app may edit: one of those listed for the instance's AI. */
+/** The text of a skill, agent or command, not one of the config files. */
+function isLibraryFile(name: string, file: unknown): file is string {
+  return toolFor(name).library && parseLibraryFile(file) !== null
+}
+
+/** Path of a file the app may edit: one of those listed for the instance's AI, or of its skills, agents and commands. */
 function configFile(name: unknown, file: unknown): string {
   const target = assertTarget(name)
+  if (isLibraryFile(target, file)) return join(configDir(target), file)
   const known = toolFor(target).files.find((f) => f.file === file)
   if (!known) throw new Error(`Not an editable file: ${String(file)}`)
   return join(configDir(target), known.file)
@@ -504,9 +512,21 @@ function registerIpc(): void {
 
   ipcMain.handle('config:read', (_e, name: string, file: string) => readConfig(configFile(name, file)))
 
-  ipcMain.handle('config:write', (_e, name: string, file: string, text: string, base: unknown) =>
-    saveConfig(configFile(name, file), String(text), typeof base === 'string' ? base : null)
+  ipcMain.handle('config:write', async (_e, name: string, file: string, text: string, base: unknown) => {
+    const path = configFile(name, file)
+    if (isLibraryFile(name, file)) await assertOwnFolder(name, file)
+    return saveConfig(path, String(text), typeof base === 'string' ? base : null)
+  })
+
+  ipcMain.handle('library:get', (_e, name: string) => readLibrary(assertTarget(name)))
+
+  ipcMain.handle('library:create', (_e, name: string, kind: unknown, label: unknown, description: unknown) =>
+    createItem(assertTarget(name), kind, label, description)
   )
+
+  ipcMain.handle('library:state', (_e, name: string, file: unknown, state: unknown) => setItemState(assertTarget(name), file, state))
+
+  ipcMain.handle('library:delete', (_e, name: string, file: unknown) => deleteItem(assertTarget(name), file, (path) => shell.trashItem(path)))
 
   ipcMain.handle('shell:openPath', async (_e, path: string) => {
     const err = await shell.openPath(String(path))
@@ -515,6 +535,8 @@ function registerIpc(): void {
 
   ipcMain.handle('shell:openConfigFile', async (_e, name: string, file: string) => {
     const path = configFile(name, file)
+    // A deleted skill does not come back as an empty file.
+    if (isLibraryFile(name, file) && !existsSync(path)) throw new Error(`File not found: ${path}`)
     mkdirSync(dirname(path), { recursive: true })
     if (!existsSync(path)) writeFileSync(path, file.endsWith('.json') ? '{\n}\n' : '', 'utf8')
     const err = await shell.openPath(path)
