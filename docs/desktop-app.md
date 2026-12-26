@@ -118,7 +118,8 @@ For Claude Code, **Open with options…** also has these, for that session only.
 |---|---|
 | **Model** | `--model` |
 | **Effort** | `--effort`. The levels depend on the model |
-| **Permissions** | `--permission-mode`. **Bypass permissions** never asks before running a command: keep it for isolated environments |
+| **Permissions** | `--permission-mode` |
+| **Never ask for permission** | `--dangerously-skip-permissions`, the same as **Bypass permissions** in the list above. It runs commands and changes files without asking: keep it for isolated environments |
 | **Work in a new Git worktree** | `--worktree`, with a name if you give one. The folder must be in a Git repository. Not together with continuing a conversation |
 | **Let it use Chrome** | `--chrome` |
 | **Allow Remote Control** | `--remote-control`, to go on from claude.ai or the Claude app. Needs a Claude subscription login |

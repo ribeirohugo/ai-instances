@@ -34,6 +34,7 @@ import {
   NO_LAUNCH_OPTIONS,
   PERMISSION_MODES,
   promptArgs,
+  SKIP_PERMISSIONS,
   taskPrompt,
   TOOL_EFFORTS,
   type LaunchOptions,
@@ -475,6 +476,22 @@ function LaunchFields({ value, onChange, cont }: { value: LaunchOptions; onChang
           onChange={(permissionMode) => set({ permissionMode })}
         />
       </Stack>
+      <FormControlLabel
+        sx={{ ml: 0 }}
+        control={
+          <Checkbox
+            size="small"
+            color="warning"
+            checked={value.permissionMode === 'bypassPermissions'}
+            onChange={(e) => set({ permissionMode: e.target.checked ? 'bypassPermissions' : '' })}
+          />
+        }
+        label={
+          <Typography variant="body2">
+            {t('Never ask for permission')} (<Mono>{SKIP_PERMISSIONS}</Mono>)
+          </Typography>
+        }
+      />
       {value.permissionMode === 'bypassPermissions' && (
         <Alert severity="warning">
           {t('Claude Code will run commands and change files without asking. Use it only in an isolated environment, such as a container.')}

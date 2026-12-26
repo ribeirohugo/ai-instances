@@ -12,6 +12,7 @@ describe('launchArgs', () => {
   it('writes each option', () => {
     expect(args({ model: 'opus', effort: 'high', permissionMode: 'plan', chrome: true })).toBe('--model opus --effort high --permission-mode plan --chrome')
     expect(args({ worktree: true, worktreeName: 'fix-1' })).toBe('--worktree fix-1')
+    expect(args({ permissionMode: 'bypassPermissions' })).toBe('--dangerously-skip-permissions')
     // A name alone does not turn it on.
     expect(args({ worktreeName: 'fix-1' })).toBe('')
   })

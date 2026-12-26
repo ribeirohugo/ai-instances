@@ -8,6 +8,8 @@ export const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 export const PERMISSION_MODES = ['manual', 'acceptEdits', 'plan', 'auto', 'bypassPermissions'] as const
 export type PermissionMode = (typeof PERMISSION_MODES)[number]
 
+export const SKIP_PERMISSIONS = '--dangerously-skip-permissions'
+
 /** '' leaves it to the instance's settings. */
 export interface LaunchOptions {
   model: (typeof MODELS)[number] | ''
@@ -41,7 +43,8 @@ export function launchArgs(o: LaunchOptions, typed = ''): string {
   return [
     o.model && `--model ${o.model}`,
     o.effort && `--effort ${o.effort}`,
-    o.permissionMode && `--permission-mode ${o.permissionMode}`,
+    // The same as --permission-mode bypassPermissions, under the name people know.
+    o.permissionMode === 'bypassPermissions' ? SKIP_PERMISSIONS : o.permissionMode && `--permission-mode ${o.permissionMode}`,
     o.chrome && '--chrome',
     typed.trim(),
     // Last: their value is optional, so they would take a typed prompt for it.
