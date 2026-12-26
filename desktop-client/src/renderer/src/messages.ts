@@ -47,6 +47,13 @@ export const MESSAGES: readonly string[] = [
   'The list of trusted folders could not be read',
   'The list of trusted folders keeps changing. Try again in a moment',
   'Close {name} first. While it runs it writes the same file, which could undo the change.',
+  // projects.ts, index.ts
+  'This project is no longer on the list',
+  'This task is no longer on the list',
+  'This project has too many tasks',
+  'There are too many projects on the list',
+  'Write what to do',
+  'This task is too long',
   // settings.ts
   'This is not a settings file exported by AI Instances',
   'This settings file was made by a newer version of AI Instances. Update the app first',

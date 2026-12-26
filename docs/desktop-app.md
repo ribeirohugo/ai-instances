@@ -110,7 +110,7 @@ In the **Create** dialog, pick the AI first. It has the same options as the CLI:
 | **Shell** | The `env` lines for PowerShell, cmd and bash |
 | **Inspect** | The raw `inspect --json` output |
 
-**Open in terminal** starts the instance in Windows Terminal (or a Command Prompt window), Terminal.app on macOS, or your terminal on Linux. **Open with options…** lets you pick the project folder, with the ones you used recently, continue the last conversation, and add arguments. Each instance can have a start folder of its own: see [Projects](#projects).
+**Open in terminal** starts the instance in Windows Terminal (or a Command Prompt window), Terminal.app on macOS, or your terminal on Linux. **Open with options…** lets you pick the project folder, with the ones you used recently, continue the last conversation, and add arguments. Each instance can have a start folder of its own: see [Folder rules and start folders](#folder-rules-and-start-folders). To pick the project first and then the AI, use the [Projects](#projects) page.
 
 For Claude Code, **Open with options…** also has these, for that session only. What you leave **As configured** comes from the instance's settings:
 
@@ -175,6 +175,31 @@ Only the trust of those folders changes in these files. The list is not sent any
 
 ## Projects
 
+The **Projects** page lists your project folders, with their Git branch, where `origin` is, what the open Claude Code sessions in them are doing, and your tasks for each.
+
+**Adding them:**
+
+- **Scan…** looks for Git repositories in the folders your instances [trust](#trusted-folders): the folder itself, the repository it is in, or those up to three folders inside it. Tick the ones you want. **Scan another folder…** looks in a folder you pick. It only reads, and skips `node_modules`, hidden folders, links and folders that can hold logins. A Git worktree counts as its repository.
+- **Add folder…** adds any folder, a Git repository or not.
+
+**Opening one:** **Open in terminal** asks for the AI, the instance, the model, the effort and the task, then opens a new terminal in that folder. For Claude Code it has the other options of **Open with options…** too. The app remembers the instance, model and effort for the next time. The [folder rules](#folder-rules-and-start-folders) apply here as well.
+
+| | Claude Code | GitHub Copilot CLI | OpenAI Codex CLI |
+|---|---|---|---|
+| **Model** | `--model`, from a list | `--model`, as you type it | `--model`, as you type it |
+| **Effort** | `--effort` | `--reasoning-effort` | `-c model_reasoning_effort=` |
+| **Task** | First message | `--interactive=` | First message |
+
+Which effort levels work depends on the model.
+
+**Tasks:** click a project to see its tasks and write new ones. <kbd>Enter</kbd> adds a task, <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line. The ▶ button opens an AI with the task as its first message, so it starts working on it and uses its plan. The task then says when it was started and with which instance. Tick it when it is done: the app doesn't know when an AI finishes one.
+
+On Windows, a task reaches the AI on one line and with single quotes instead of double ones, because the command line there cannot pass them. The command in the dialog shows the exact text.
+
+Removing a project from the list deletes its tasks, never its folder. The list stays on this computer: it is not part of an [export](#settings), and the [assistant](#assistant) doesn't see it.
+
+### Folder rules and start folders
+
 **Settings → Projects** remembers which instance goes with which folder:
 
 - **Folder rules** link a folder, or a pattern such as `~/work/*`, to an instance. A folder covers its subfolders, `*` is any one folder name and `**` any number of them. When several rules match, the most precise one counts. If you open an instance in a folder linked to *another* instance of the same AI, the app asks which one you meant.
@@ -228,7 +253,7 @@ It needs a Claude Code instance, or your original `claude`, that is logged in. P
 - It is told to help with AI Instances and the setup of your AIs only, and to turn down anything else. Like any AI it can get things wrong, so this is guidance, not a guarantee. The limits on what it can *do* don't depend on it.
 - The app checks every suggestion against a fixed list, and drops the rest. It can't suggest a custom path of `ai-instances`, because that is a program the app runs, nor set start folders and folder rules, nor edit config files.
 
-**What is sent to Anthropic:** your messages, the app's settings and versions, and the name, login state, plan, last use, size and plan usage of each instance. Not your emails, organizations, logins, folder rules, config files or sessions. The app doesn't save the conversation: **New conversation**, or closing the app, forgets it. Closing the sidebar keeps it.
+**What is sent to Anthropic:** your messages, the app's settings and versions, and the name, login state, plan, last use, size and plan usage of each instance. Not your emails, organizations, logins, folder rules, projects, tasks, config files or sessions. The app doesn't save the conversation: **New conversation**, or closing the app, forgets it. Closing the sidebar keeps it.
 
 ## Login and plan usage
 
@@ -315,7 +340,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 |---|---|
 | **Appearance** | Language, and theme: system, light or dark |
 | **Terminal** | Which terminal opens instances and in which folder, and what the terminal panel shows |
-| **Projects** | [Folder rules, start folders and recent folders](#projects) |
+| **Projects** | [Folder rules, start folders and recent folders](#folder-rules-and-start-folders) |
 | **Tray and notifications** | [Running in the tray, and system notifications](#tray-and-notifications) |
 | **Command line** | The `ai-instances` in use, installing or updating it, a custom path, and the versions of your AIs |
 | **Claude session** | The message that [starts the 5-hour session](#starting-the-5-hour-session), and sending it automatically |
@@ -326,7 +351,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 
 **Language:** the app is in English, Arabic, Chinese (Simplified), Danish, Dutch, Finnish, French, German, Icelandic, Italian, Japanese, Norwegian, Polish, Portuguese (Brazil and Portugal), Romanian, Spanish and Swedish. **System** follows your computer, or uses English when the app doesn't have its language. What `ai-instances` and the AIs print stays in English.
 
-**Export** writes the app's settings to a JSON file. **Import** replaces the current settings with those of such a file; settings the file doesn't have stay as they are. Some things may be left out, and the app tells you: the custom path of `ai-instances`, because that is a program the app runs, and start folders that don't exist on this computer. Instances, logins, history and recent folders are never part of the file.
+**Export** writes the app's settings to a JSON file. **Import** replaces the current settings with those of such a file; settings the file doesn't have stay as they are. Some things may be left out, and the app tells you: the custom path of `ai-instances`, because that is a program the app runs, and start folders that don't exist on this computer. Instances, logins, history, recent folders, projects and tasks are never part of the file.
 
 ## Privacy
 
@@ -337,7 +362,7 @@ Nothing is installed until you say so. Each version of the app comes with the ma
 - The [assistant](#assistant) has Claude Code send your questions to Anthropic, with the login of the instance you pick. Only when you ask something.
 - **Start sessions automatically**, off by default, has Claude Code send your message to Anthropic with the instance's own login. It needs **Check plan usage**.
 - Both settings are enforced in the app's main process: with plan usage off, no token is read and nothing is sent.
-- App preferences and recent folders are stored in Electron's user data folder. So are the last plan usage numbers of each instance, with the account they belong to (never a token). Turning off **Check plan usage** deletes them.
+- App preferences, recent folders, projects and tasks are stored in Electron's user data folder. So are the last plan usage numbers of each instance, with the account they belong to (never a token). Turning off **Check plan usage** deletes them.
 
 ## Platform notes
 

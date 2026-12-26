@@ -19,15 +19,18 @@ Codex CLI, the app reads the files those tools keep in your user folder:
 - the account (email or user name), organization, plan and login state;
 - settings and instruction files, which you can also edit;
 - the conversations those tools saved, when you open the Sessions page;
-- the folders you told those tools to trust, when you open the Trusted folders tab.
-  The app checks that they exist, and whether they hold several projects;
+- the folders you told those tools to trust, when you open the Trusted folders tab
+  or scan for projects. The app checks that they exist, and which Git repositories
+  they hold;
+- the branch and remote address of the projects you add;
 - the list of running processes, to show which instances are in use.
 
 None of this is sent to us.
 
 ## What the app keeps
 
-- Your preferences, the folders you recently opened instances in, and the last
+- Your preferences, the folders you recently opened instances in, the projects
+  you add with the tasks you write for them, and the last
   plan usage numbers with the account they belong to, in the app's own data
   folder. Windows deletes them when you uninstall the app. You can clear the
   recent folders in Settings → Projects.

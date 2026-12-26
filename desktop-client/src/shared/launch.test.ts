@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isWorktreeName, launchArgs, NO_LAUNCH_OPTIONS } from './launch'
+import { isModelName, isWorktreeName, launchArgs, modelArgs, NO_LAUNCH_OPTIONS, promptArgs, taskPrompt } from './launch'
 
 const args = (o: Partial<typeof NO_LAUNCH_OPTIONS>, typed?: string): string => launchArgs({ ...NO_LAUNCH_OPTIONS, ...o }, typed)
 
@@ -25,5 +25,34 @@ describe('isWorktreeName', () => {
   it('takes only names that are safe in a shell and as a branch', () => {
     for (const ok of ['a', 'fix-1', 'v1.2_test', 'a'.repeat(64)]) expect(isWorktreeName(ok), ok).toBe(true)
     for (const bad of ['', '-x', '.x', 'x.', 'a b', 'a&b', '%PATH%', 'a..b', '../x', 'a"b', 'a;b', 'a'.repeat(65)]) expect(isWorktreeName(bad), bad).toBe(false)
+  })
+})
+
+describe('modelArgs', () => {
+  it('writes them as each AI takes them', () => {
+    expect(modelArgs('claude', 'opus', 'high')).toBe('--model opus --effort high')
+    expect(modelArgs('copilot', '', 'high')).toBe('--reasoning-effort high')
+    expect(modelArgs('codex', 'gpt-x', 'high')).toBe('--model gpt-x -c model_reasoning_effort=high')
+    expect(modelArgs('codex', '', '')).toBe('')
+  })
+
+  it('takes only model names that are safe in a shell', () => {
+    for (const ok of ['opus', 'gpt-5.1-codex', 'openai/gpt-5', 'llama3:8b']) expect(isModelName(ok), ok).toBe(true)
+    for (const bad of ['', '-x', 'a b', 'a&b', '%PATH%', '$(ls)', 'a;b', "a'b", 'a"b']) expect(isModelName(bad), bad).toBe(false)
+  })
+})
+
+describe('starting with a task', () => {
+  it('keeps the text, except what the Windows command line cannot pass', () => {
+    const text = ' Fix "x":\r\n- one\n\n- two\u0007 '
+    expect(taskPrompt(text, 'linux')).toBe('Fix "x":\n- one\n\n- two')
+    expect(taskPrompt(text, 'win32')).toBe("Fix 'x': - one - two")
+    expect(taskPrompt('a\tb', 'darwin')).toBe('a  b')
+  })
+
+  it('is never taken for an option', () => {
+    expect(promptArgs('claude', '--x')).toEqual(['--', '--x'])
+    expect(promptArgs('codex', '--x')).toEqual(['--', '--x'])
+    expect(promptArgs('copilot', '--x')).toEqual(['--interactive=--x'])
   })
 })

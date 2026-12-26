@@ -13,6 +13,8 @@ import type {
   Instance,
   LoginStatus,
   PlanUsage,
+  ProjectChange,
+  ProjectInfo,
   RunningMap,
   StartOptions,
   SystemInfo,
@@ -37,6 +39,7 @@ export type InstanceTab = string
 export type View =
   | { page: 'instances' }
   | { page: 'instance'; name: string; tab?: InstanceTab }
+  | { page: 'projects' }
   | { page: 'removed' }
   | { page: 'sessions' }
   | { page: 'health' }
@@ -48,6 +51,8 @@ export type DialogState =
   | { kind: 'clone'; name: string }
   | { kind: 'delete'; names: string[] }
   | { kind: 'start'; name: string }
+  /** Opens an instance in a project, with one of its tasks. */
+  | { kind: 'start-project'; id: string; task?: string }
   | { kind: 'prune' }
   | { kind: 'action'; name: string; action: ActionId }
   /** It is not known whether a 5-hour session is running, because of `reason`. */
@@ -100,6 +105,8 @@ interface Store {
   health: DoctorReport | null
   healthError: string | null
   checkingHealth: boolean
+  /** The Projects page; null until loaded. */
+  projects: ProjectInfo[] | null
 
   /** Loads the list again, and checks what is missing or old. */
   refresh(): Promise<void>
@@ -127,6 +134,8 @@ interface Store {
    * to another instance of the same AI, it asks first, unless `confirmed`.
    */
   start(name: string, options?: StartOptions, confirmed?: boolean): Promise<boolean>
+  /** Changes the projects or their tasks. Returns the list after it, or null when it failed. */
+  changeProjects(change: ProjectChange): Promise<ProjectInfo[] | null>
   /** Runs ai-instances doctor again. */
   checkHealth(): Promise<void>
   /** Runs the fix of a doctor check (the UI asks first). */
@@ -170,7 +179,8 @@ function initialView(): { view: View; console: boolean; create: boolean; assista
   const [path, ...flags] = window.location.hash.replace(/^#/, '').split('&')
   const parts = path.split('/')
   let view: View = { page: 'instances' }
-  if (parts[0] === 'removed') view = { page: 'removed' }
+  if (parts[0] === 'projects') view = { page: 'projects' }
+  else if (parts[0] === 'removed') view = { page: 'removed' }
   else if (parts[0] === 'sessions') view = { page: 'sessions' }
   else if (parts[0] === 'health') view = { page: 'health' }
   else if (parts[0] === 'settings') view = { page: 'settings', tab: SETTINGS_TABS.find((t) => t === parts[1]) }
@@ -242,6 +252,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
   const [health, setHealth] = useState<DoctorReport | null>(null)
   const [healthError, setHealthError] = useState<string | null>(null)
   const [checkingHealth, setCheckingHealth] = useState(false)
+  const [projects, setProjects] = useState<ProjectInfo[] | null>(null)
   const noticeId = useRef(0)
   const refreshSeq = useRef(0)
 
@@ -412,10 +423,21 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       })
   }, [refreshRunning, checkLogins, putUsage, checkHealth])
 
+  /** Again when the window gets the focus: a branch or a folder may have changed. */
+  const loadProjects = useCallback(
+    () =>
+      api.getProjects().then(setProjects, (err: unknown) => {
+        setProjects((prev) => prev ?? [])
+        notify(cleanError(err), 'error')
+      }),
+    [notify]
+  )
+
   const refresh = useCallback(async () => {
     setRefreshing(true)
+    void loadProjects()
     await loadInstances()
-  }, [loadInstances])
+  }, [loadInstances, loadProjects])
 
   const refreshAll = useCallback(async () => {
     setRefreshing(true)
@@ -455,13 +477,14 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
       setSettings(s)
     })
     void api.getSystemInfo().then(setSystem)
+    void loadProjects()
     void loadInstances() // `refreshing` starts out true.
     return () => {
       off()
       offUpdate()
       offActivity()
     }
-  }, [loadInstances])
+  }, [loadInstances, loadProjects])
 
   useEffect(() => {
     const tick = (): void => {
@@ -584,13 +607,14 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
         await api.start(name, options)
         notify(t('Opened {name} in a new terminal', { name }), 'success')
         window.setTimeout(() => void refreshRunning(), 4000)
+        if (options.project) void loadProjects()
         return true
       } catch (err) {
         notify(cleanError(err), 'error')
         return false
       }
     },
-    [notify, refreshRunning, system]
+    [notify, refreshRunning, system, loadProjects]
   )
 
   // Notifications of the main process, in the language of the app. A click shows the instance.
@@ -745,6 +769,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     health,
     healthError,
     checkingHealth,
+    projects,
 
     refresh,
     refreshAll,
@@ -759,7 +784,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
     setQuery: (q) => {
       setQuery(q)
-      if (q && view.page !== 'instances' && view.page !== 'removed' && view.page !== 'sessions') setView({ page: 'instances' })
+      if (q && view.page !== 'instances' && view.page !== 'removed' && view.page !== 'sessions' && view.page !== 'projects') setView({ page: 'instances' })
     },
     setConsoleOpen,
     setAssistantOpen,
@@ -773,6 +798,16 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
 
     start,
+    changeProjects: async (change) => {
+      try {
+        const list = await api.changeProjects(change)
+        setProjects(list)
+        return list
+      } catch (err) {
+        notify(cleanError(err), 'error')
+        return null
+      }
+    },
     checkHealth,
     fixCheck: async (check) => {
       const args = check.fixArgs ?? []

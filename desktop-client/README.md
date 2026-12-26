@@ -28,8 +28,9 @@ What differs between AIs is in a few places:
 | What the assistant is told (with the guides in `../docs`, built in), and the check of what it suggests | `src/main/assistantPrompt.ts`, `src/main/assistantProposals.ts` |
 | Telling which AI a process is | `src/main/processes.ts` |
 | What the open sessions of Claude Code are doing | `src/main/activity.ts` |
-| The options offered when opening Claude Code | `src/shared/launch.ts` |
+| The options offered when opening an AI, and how a task becomes its first message | `src/shared/launch.ts` |
 | The doctor fixes the app agrees to run | `src/main/health.ts` |
+| Projects, their tasks and the scan | `src/main/projects.ts` |
 | Folder rules and start folders | `src/shared/projects.ts` |
 | Reading and removing trusted folders | `src/main/trust.ts` |
 
@@ -121,6 +122,7 @@ src/
     runAi.ts       runs an AI for a check, and collects its output
     terminal.ts    opens an instance in a terminal window
     settings.ts    app preferences (stored in Electron's userData folder), export and import
+    projects.ts    the Projects page: the list, its tasks, and finding Git repositories
     recentFolders.ts folders instances were opened in
     configFiles.ts reads and saves config files, without losing a change made elsewhere
     trust.ts       the folders each AI trusts: reads them, and takes them off the list
