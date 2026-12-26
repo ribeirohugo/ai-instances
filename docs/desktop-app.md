@@ -153,9 +153,11 @@ Each item replaces what the target had. The target keeps its login, history, nam
 
 ## Skills and agents
 
-The **Skills & agents** tab of a Claude Code instance lists what is in the `skills`, `agents` and `commands` folders of its config folder. Click one to edit its text, in the same editor as the config files. **New skill**, **New agent** and **New command** ask for a name and a description, and then open the editor for the rest.
+**Skills & agents** in the sidebar lists the skills, agents and commands of your original `claude` and of every Claude Code instance. Filter by instance, or with <kbd>Ctrl</kbd>+<kbd>K</kbd> by name, description or instance. A new one goes to the instance you pick. The token total shows when you filter by one instance, since each has a context of its own.
 
-**What they add to every session.** Claude Code puts the name and description of each in the context of every session, and loads the rest only when it is used. The tab shows about how many tokens that is, for each one and in total. It is an estimate from the length of the text, and it does not count plugins, the skills of a project, or those built into Claude Code. With many skills the real number can be lower, because Claude Code shortens the list when it gets too long.
+The tab with the same name on the page of an instance shows only its own: what is in the `skills`, `agents` and `commands` folders of its config folder. In both, click one to edit its text, in the same editor as the config files. **New skill**, **New agent** and **New command** ask for a name and a description, and then open the editor for the rest.
+
+**What they add to every session.** Claude Code puts the name and description of each in the context of every session, and loads the rest only when it is used. The app shows about how many tokens that is, for each one and in total for an instance. It is an estimate from the length of the text, and it does not count plugins, the skills of a project, or those built into Claude Code. With many skills the real number can be lower, because Claude Code shortens the list when it gets too long.
 
 To make it smaller, shorten a description or change its state:
 

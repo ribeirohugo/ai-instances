@@ -53,7 +53,7 @@ export type AssistantSetting = Exclude<keyof AppSettings, 'cliPath' | 'instanceF
 
 export type Proposal =
   | { kind: 'settings'; set: Partial<Pick<AppSettings, AssistantSetting>> }
-  | { kind: 'open'; page: 'instances' | 'projects' | 'removed' | 'sessions' | 'health' }
+  | { kind: 'open'; page: 'instances' | 'projects' | 'removed' | 'sessions' | 'library' | 'health' }
   | { kind: 'open'; page: 'settings'; tab?: SettingsTab }
   | { kind: 'open'; page: 'instance'; name: string; tab?: string }
   /** `from`: copy the setup of the original or of an instance; without it, start empty. */

@@ -43,8 +43,12 @@ export type View =
   | { page: 'projects' }
   | { page: 'removed' }
   | { page: 'sessions' }
+  | { page: 'library' }
   | { page: 'health' }
   | { page: 'settings'; tab?: SettingsTab }
+
+/** The pages the search box filters. From another one, searching goes to the instances. */
+const SEARCHED: View['page'][] = ['instances', 'removed', 'sessions', 'projects', 'library']
 
 export type DialogState =
   | { kind: 'create'; from?: string }
@@ -189,6 +193,7 @@ function initialView(): { view: View; console: boolean; create: boolean; assista
   if (parts[0] === 'projects') view = { page: 'projects' }
   else if (parts[0] === 'removed') view = { page: 'removed' }
   else if (parts[0] === 'sessions') view = { page: 'sessions' }
+  else if (parts[0] === 'library') view = { page: 'library' }
   else if (parts[0] === 'health') view = { page: 'health' }
   else if (parts[0] === 'settings') view = { page: 'settings', tab: SETTINGS_TABS.find((t) => t === parts[1]) }
   else if (parts[0] === 'instance' && parts[1]) view = { page: 'instance', name: parts[1], tab: parts[2] }
@@ -800,7 +805,7 @@ export function StoreProvider({ children }: { children: ReactNode }): ReactNode 
     },
     setQuery: (q) => {
       setQuery(q)
-      if (q && view.page !== 'instances' && view.page !== 'removed' && view.page !== 'sessions' && view.page !== 'projects') setView({ page: 'instances' })
+      if (q && !SEARCHED.includes(view.page)) setView({ page: 'instances' })
     },
     setConsoleOpen,
     setAssistantOpen,

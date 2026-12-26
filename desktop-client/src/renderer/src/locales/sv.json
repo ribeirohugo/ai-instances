@@ -894,5 +894,6 @@
   "It is no longer there": "Den finns inte längre",
   "{folder} is a link to {path}. Change it there": "{folder} är en länk till {path}. Gör ändringen där",
   "settings.json is not valid JSON. Correct it first": "settings.json är inte giltig JSON. Rätta den först",
-  "settings.json keeps changing. Try again in a moment": "settings.json ändras hela tiden. Försök igen om en stund"
+  "settings.json keeps changing. Try again in a moment": "settings.json ändras hela tiden. Försök igen om en stund",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "Skills, agenter och kommandon i din ursprungliga Claude Code och i var och en av dess instanser. Varje instans har sina egna."
 }

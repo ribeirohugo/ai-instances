@@ -176,7 +176,7 @@ export function describeProposal(p: Proposal, settings: AppSettings): ProposalVi
         button: t('Apply')
       }
     case 'open': {
-      const pages = { instances: t('Instances'), projects: t('Projects'), removed: t('Removed'), sessions: t('Sessions'), health: t('Health'), settings: t('Settings') }
+      const pages = { instances: t('Instances'), projects: t('Projects'), removed: t('Removed'), sessions: t('Sessions'), library: t('Skills & agents'), health: t('Health'), settings: t('Settings') }
       const page = p.page === 'instance' ? p.name : pages[p.page]
       const tab = 'tab' in p && p.tab ? ` → ${tabLabel(p.tab)}` : ''
       return { title: t('Go to {page}', { page: page + tab }), details: [], button: t('Open') }

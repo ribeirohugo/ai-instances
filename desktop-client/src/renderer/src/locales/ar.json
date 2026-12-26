@@ -982,5 +982,6 @@
   "It is no longer there": "لم يعد موجودًا",
   "{folder} is a link to {path}. Change it there": "{folder} رابط إلى {path}. غيّره هناك",
   "settings.json is not valid JSON. Correct it first": "ملف settings.json ليس JSON صالحًا. صححه أولًا",
-  "settings.json keeps changing. Try again in a moment": "يتغير settings.json باستمرار. حاول مجددًا بعد لحظات"
+  "settings.json keeps changing. Try again in a moment": "يتغير settings.json باستمرار. حاول مجددًا بعد لحظات",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "مهارات ووكلاء وأوامر Claude Code الأصلي لديك وكل نسخة من نسخه. لكل نسخة ما يخصها."
 }

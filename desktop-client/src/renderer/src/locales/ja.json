@@ -872,5 +872,6 @@
   "It is no longer there": "既に存在しません",
   "{folder} is a link to {path}. Change it there": "{folder} は {path} へのリンクです。リンク先で変更してください",
   "settings.json is not valid JSON. Correct it first": "settings.json が有効な JSON ではありません。先に修正してください",
-  "settings.json keeps changing. Try again in a moment": "settings.json が変わり続けています。しばらくしてからもう一度お試しください"
+  "settings.json keeps changing. Try again in a moment": "settings.json が変わり続けています。しばらくしてからもう一度お試しください",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "元の Claude Code と各インスタンスのスキル、エージェント、コマンドです。インスタンスごとに別々に管理されます。"
 }

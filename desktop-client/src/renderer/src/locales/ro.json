@@ -916,5 +916,6 @@
   "It is no longer there": "Nu mai există",
   "{folder} is a link to {path}. Change it there": "{folder} este un link către {path}. Fă modificarea acolo",
   "settings.json is not valid JSON. Correct it first": "settings.json nu este JSON valid. Corectează-l mai întâi",
-  "settings.json keeps changing. Try again in a moment": "settings.json se tot schimbă. Încearcă din nou peste câteva momente"
+  "settings.json keeps changing. Try again in a moment": "settings.json se tot schimbă. Încearcă din nou peste câteva momente",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "Skill-urile, agenții și comenzile din Claude Code original și din fiecare instanță a sa. Fiecare instanță le are pe ale ei."
 }

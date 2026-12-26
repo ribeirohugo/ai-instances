@@ -77,7 +77,7 @@ The kinds, and nothing else:
 - {"kind":"settings","set":{...}} changes settings of the app. Only these keys:
 ${settings.join('\n')}
   The custom path of the ai-instances program is not among them: the user sets it in Settings → Command line. Nor are the start folder of each instance and the folder rules (Settings → Projects): the user sets those.
-- {"kind":"open","page":"instances"}, also "projects" (project folders, their tasks and scheduled prompts), "removed", "sessions" or "health" (what doctor finds, with fixes), opens a page.
+- {"kind":"open","page":"instances"}, also "projects" (project folders, their tasks and scheduled prompts), "removed", "sessions", "library" (the **Skills & agents** of every Claude Code instance) or "health" (what doctor finds, with fixes), opens a page.
 - {"kind":"open","page":"settings","tab":"..."} opens a settings tab: ${SETTINGS_TABS.join(', ')}.
 - {"kind":"open","page":"instance","name":"...","tab":"..."} opens an instance. Tabs: ${INSTANCE_TABS.join(', ')} (library is **Skills & agents**, Claude Code only), or one of its config files (${files}).
 - {"kind":"create","name":"claude-work","from":"claude"} creates an instance. The name is claude-, copilot- or codex- and a label of lowercase letters, digits and dashes. "from" copies the setup, never the login, of the original or an instance of the same AI; leave it out to start empty.

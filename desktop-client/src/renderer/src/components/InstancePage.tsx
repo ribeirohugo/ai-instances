@@ -41,7 +41,7 @@ import { CompareTab } from './CompareTab'
 import { ConfigEditor } from './ConfigEditor'
 import { FoldersTab } from './FoldersTab'
 import { InstanceMenu } from './InstanceMenu'
-import { LibraryTab } from './LibraryTab'
+import { LibraryView } from './LibraryPage'
 import { SessionsView } from './SessionsPage'
 import { OriginalChip } from './InstancesPage'
 
@@ -673,7 +673,7 @@ export function InstancePage({ name }: { name: string }): ReactNode {
       {current === 'sessions' && <SessionsView instance={name} />}
       {current === 'compare' && <CompareTab instance={instance} />}
       {current === 'folders' && <FoldersTab key={name} instance={instance} running={pids.length > 0} />}
-      {current === 'library' && <LibraryTab key={name} name={name} />}
+      {current === 'library' && <LibraryView key={name} instance={name} />}
       {file && <ConfigEditor key={`${name}/${file.file}`} name={name} info={file} running={pids.length > 0} />}
       {current === 'shell' && <ShellTab name={name} original={instance.main} />}
       {current === 'inspect' && <InspectTab instance={instance} pids={pids} />}

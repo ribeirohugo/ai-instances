@@ -894,5 +894,6 @@
   "It is no longer there": "Het is er niet meer",
   "{folder} is a link to {path}. Change it there": "{folder} is een koppeling naar {path}. Wijzig het daar",
   "settings.json is not valid JSON. Correct it first": "settings.json is geen geldige JSON. Corrigeer het eerst",
-  "settings.json keeps changing. Try again in a moment": "settings.json blijft veranderen. Probeer het zo opnieuw"
+  "settings.json keeps changing. Try again in a moment": "settings.json blijft veranderen. Probeer het zo opnieuw",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "De skills, agents en opdrachten van je originele Claude Code en van elke instantie ervan. Elke instantie heeft haar eigen."
 }

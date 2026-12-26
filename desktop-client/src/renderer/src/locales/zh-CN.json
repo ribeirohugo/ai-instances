@@ -872,5 +872,6 @@
   "It is no longer there": "它已不存在",
   "{folder} is a link to {path}. Change it there": "{folder} 是指向 {path} 的链接。请在那里更改",
   "settings.json is not valid JSON. Correct it first": "settings.json 不是有效的 JSON。请先更正",
-  "settings.json keeps changing. Try again in a moment": "settings.json 一直在变化。请稍后重试"
+  "settings.json keeps changing. Try again in a moment": "settings.json 一直在变化。请稍后重试",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "原版 Claude Code 及其每个实例的技能、代理和命令。每个实例各有自己的一套。"
 }

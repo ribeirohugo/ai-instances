@@ -938,5 +938,6 @@
   "It is no longer there": "Już tego nie ma",
   "{folder} is a link to {path}. Change it there": "{folder} to link do {path}. Zmień to tam",
   "settings.json is not valid JSON. Correct it first": "settings.json nie jest prawidłowym plikiem JSON. Najpierw go popraw",
-  "settings.json keeps changing. Try again in a moment": "settings.json ciągle się zmienia. Spróbuj ponownie za chwilę"
+  "settings.json keeps changing. Try again in a moment": "settings.json ciągle się zmienia. Spróbuj ponownie za chwilę",
+  "The skills, agents and commands of your original Claude Code and of each of its instances. Every instance has its own.": "Skille, agenci i polecenia oryginalnego Claude Code i każdej jego instancji. Każda instancja ma własne."
 }
